@@ -71,6 +71,8 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Tags are needed for `git describe`
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Install musl development files
@@ -127,6 +129,17 @@ jobs:
       - name: Build docs
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: cargo doc --release --no-deps
+
+      - name: Get the build version
+        shell: bash
+        run: |
+          PKGID="$(cargo pkgid -p oxipng)"
+          VERSION="${PKGID##*[#@]}"
+          DESCRIBE="$(git describe --tags --always --match 'v*')"
+          # The release commit bumps the version before it's tagged, so leave it unset there
+          if [[ "${DESCRIBE%%-*}" == "v$VERSION" ]]; then
+            echo "OXIPNG_BUILD_VERSION=${DESCRIBE#v}" >> "$GITHUB_ENV"
+          fi
 
       - name: Build CLI binary
         run: cargo build --release -Zbuild-std
