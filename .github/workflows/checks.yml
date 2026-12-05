@@ -1,0 +1,60 @@
+name: checks
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  checks:
+    name: Checks
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      security-events: write # Upload the Clippy SARIF report to code scanning
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          toolchain: nightly
+          components: clippy, rustfmt
+          cache-bin: false
+          cache-shared-key: cache
+
+      - name: Install lint tools
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: cargo-hack,clippy-sarif,sarif-fmt
+
+      - name: Run rustfmt
+        run: cargo fmt --check
+
+      - name: Run Clippy for all feature combinations
+        run: >
+          set -o pipefail;
+          cargo hack clippy --no-deps --all-targets --feature-powerset \
+            --exclude-features sanity-checks,system-libdeflate \
+            --message-format=json -- -D warnings \
+          | clippy-sarif
+          | tee clippy-results.sarif
+          | sarif-fmt
+
+      - name: Build docs
+        run: cargo doc --release --no-deps
+
+      - name: Upload analysis results to GitHub
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: clippy-results.sarif
+          category: clippy

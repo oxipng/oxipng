@@ -20,14 +20,13 @@ jobs:
     name: CI
 
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
 
     # Prevent tags and in-repo PRs from triggering this workflow more than once for a commit
     if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
 
     permissions:
       contents: read
-      security-events: write # Upload the Clippy SARIF report to code scanning
 
     strategy:
       fail-fast: false
@@ -86,7 +85,7 @@ jobs:
         with:
           toolchain: nightly
           target: ${{ env.CARGO_BUILD_TARGET }}
-          components: clippy, rustfmt, rust-src
+          components: rust-src # Required by -Zbuild-std
           cache-bin: false
           cache-shared-key: cache
 
@@ -95,27 +94,6 @@ jobs:
         with:
           tool: nextest
 
-      - name: Install lint tools
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
-        with:
-          tool: cargo-hack,clippy-sarif,sarif-fmt
-
-      - name: Run rustfmt
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: cargo fmt --check
-
-      - name: Run Clippy for all feature combinations
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: >
-          set -o pipefail;
-          cargo hack clippy --no-deps --all-targets --feature-powerset \
-            --exclude-features sanity-checks,system-libdeflate \
-            --message-format=json -- -D warnings \
-          | clippy-sarif
-          | tee clippy-results.sarif
-          | sarif-fmt
-
       - name: Run tests
         run: |
           cargo nextest run --release --features sanity-checks
@@ -123,10 +101,6 @@ jobs:
 
       - name: Build benchmarks
         run: cargo bench --no-run
-
-      - name: Build docs
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: cargo doc --release --no-deps
 
       - name: Build CLI binary
         run: cargo build --release -Zbuild-std
@@ -142,71 +116,23 @@ jobs:
             target/${{ env.CARGO_BUILD_TARGET }}/release/oxipng.exe
           compression-level: 9
 
-      - name: Upload analysis results to GitHub
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
-        if: always() && matrix.target == 'x86_64-unknown-linux-gnu'
-        continue-on-error: true
-        with:
-          sarif_file: clippy-results.sarif
-          category: clippy
+  # The jobs below live in their own files but run as part of this workflow, so
+  # deploy.yml, which takes its binaries from this run, only releases commits that pass them too
+  checks:
+    # Prevent tags and in-repo PRs from triggering this workflow more than once for a commit
+    if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
 
-  msrv-check:
-    name: MSRV check
+    permissions:
+      contents: read
+      security-events: write # Upload the Clippy SARIF report to code scanning
 
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    uses: $/.github/workflows/checks.yml
 
+  test:
     # Prevent tags and in-repo PRs from triggering this workflow more than once for a commit
     if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
 
     permissions:
       contents: read
 
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install MSRV Rust toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-        with:
-          toolchain: 1.88.0
-          cache-bin: false
-          cache-shared-key: cache
-
-      - name: Install nextest
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
-        with:
-          tool: nextest
-
-      - name: Run tests
-        run: |
-          cargo nextest run --release --features sanity-checks
-          cargo test --doc --release --features sanity-checks
-
-  zizmor:
-    name: Workflow lint
-
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    # Prevent tags and in-repo PRs from triggering this workflow more than once for a commit
-    if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
-
-    permissions:
-      contents: read
-      security-events: write # Upload the zizmor SARIF report to code scanning
-
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Run zizmor
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
-        with:
-          # Fork PRs get a read-only token, so annotate inline instead of uploading SARIF
-          advanced-security: ${{ github.event_name != 'pull_request' }}
-          annotations: ${{ github.event_name == 'pull_request' }}
+    uses: $/.github/workflows/test.yml
