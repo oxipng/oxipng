@@ -40,7 +40,7 @@ cargo build --release
 cp target/release/oxipng /usr/local/bin
 ```
 
-The current minimum supported Rust version is **1.85.1**.
+The current minimum supported Rust version is **1.88.0**.
 
 Oxipng follows Semantic Versioning.
 
