@@ -2,6 +2,10 @@ name: oxipng
 
 on:
   push:
+    tags:
+      - v*.*.*
+    branches:
+      - "*"
   pull_request:
     types:
       - opened
@@ -9,8 +13,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # If we ever end up with two concurrent CI jobs for the same commit, the former should be cancelled
-  group: ci-${{ github.sha }}
+  # If we ever end up with two concurrent CI jobs for the same commit and trigger ref, the former should be cancelled
+  group: ci-${{ github.sha }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions: {}
@@ -21,9 +25,6 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-
-    # Prevent tags and in-repo PRs from triggering this workflow more than once for a commit
-    if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
 
     permissions:
       contents: read
@@ -44,25 +45,25 @@ jobs:
 
         include:
           - target: x86_64-unknown-linux-gnu
-            os: ubuntu-24.04
+            os: ubuntu-26.04
             target-apt-arch: amd64
           - target: x86_64-unknown-linux-musl
-            os: ubuntu-24.04
+            os: ubuntu-26.04
             target-apt-arch: amd64
           - target: aarch64-unknown-linux-gnu
-            os: ubuntu-24.04-arm
+            os: ubuntu-26.04-arm
             target-apt-arch: arm64
           - target: aarch64-unknown-linux-musl
-            os: ubuntu-24.04-arm
+            os: ubuntu-26.04-arm
             target-apt-arch: arm64
           - target: x86_64-pc-windows-msvc
-            os: windows-latest
+            os: windows-2025
           - target: i686-pc-windows-msvc
-            os: windows-latest
+            os: windows-2025
           - target: x86_64-apple-darwin
-            os: macos-15
+            os: macos-26
           - target: aarch64-apple-darwin
-            os: macos-15
+            os: macos-26
 
     env:
       CARGO_BUILD_TARGET: ${{ matrix.target }}
@@ -71,6 +72,7 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # Full history is needed for `git describe`
           persist-credentials: false
 
       - name: Install musl development files
@@ -87,8 +89,7 @@ jobs:
           toolchain: nightly
           target: ${{ env.CARGO_BUILD_TARGET }}
           components: clippy, rustfmt, rust-src
-          cache-bin: false
-          cache-shared-key: cache
+          cache: false
 
       - name: Install nextest
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
@@ -100,6 +101,36 @@ jobs:
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: cargo-hack,clippy-sarif,sarif-fmt
+
+      # taiki-e/install-action requires unzip on Windows to install
+      # mikefarah/yq, which is not always available, Debian/Ubuntu still do
+      # not ship yq-go in the distribution versions we use, and the
+      # official Docker image is not meant for in-place updates. So let's
+      # resort to OS-specific installation methods here
+      - name: Install yq-go
+        shell: bash
+        run: |
+          case "$OSTYPE" in
+            linux*) go install github.com/mikefarah/yq/v4@c445872bc57a912fb752f753abb620fd249f8f09;;
+            darwin*) brew install yq;;
+            *) choco install yq;; # Windows
+          esac
+
+      - name: Check and set the Oxipng version
+        shell: bash
+        run: |
+          GIT_COMMIT_NAME="$(git describe --tags --always --match 'v*')"
+          if
+            [ "$GITHUB_EVENT_NAME" = 'push' ] && [ "$GITHUB_REF_TYPE" = 'tag' ] &&
+            [ "$(yq '.package.version' Cargo.toml)" != "${GIT_COMMIT_NAME#v}" ]
+          then
+            echo '⚠️ The tag version does not match the Cargo manifest version.' \
+              'Please commit an updated Cargo manifest, if appropriate, and push the tag again.'
+            exit 1
+          fi
+
+          yq ".package.version = \"${GIT_COMMIT_NAME#v}\"" -i Cargo.toml
+          cargo update -p oxipng # Bump the lockfile to match
 
       - name: Run rustfmt
         if: matrix.target == 'x86_64-unknown-linux-gnu'
@@ -118,18 +149,28 @@ jobs:
 
       - name: Run tests
         run: |
-          cargo nextest run --release --features sanity-checks
-          cargo test --doc --release --features sanity-checks
+          cargo nextest run --locked --features sanity-checks
+          cargo test --doc --locked --features sanity-checks
 
-      - name: Build benchmarks
-        run: cargo bench --no-run
+      - name: Check benchmarks build
+        run: cargo check --locked --benches
 
       - name: Build docs
         if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: cargo doc --release --no-deps
+        run: cargo doc --locked --no-deps
+
+      - name: Check MANUAL.txt freshness
+        if: matrix.target == 'x86_64-unknown-linux-gnu' && github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          SKIP_MANPAGES_GENERATION=1 scripts/manual.sh
+          if ! git diff -s --exit-code -- MANUAL.txt; then
+            echo '⚠️ The committed manual does not match the manual that would be generated for this version.' \
+              'Please commit an updated manual, if appropriate, and push the tag again.'
+            exit 1
+          fi
 
       - name: Build CLI binary
-        run: cargo build --release -Zbuild-std
+        run: cargo build --release --locked -Zbuild-std
         env:
           RUSTFLAGS: "-Zlocation-detail=none -Zunstable-options -Cpanic=immediate-abort"
 
@@ -156,9 +197,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    # Prevent tags and in-repo PRs from triggering this workflow more than once for a commit
-    if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
-
     permissions:
       contents: read
 
@@ -172,8 +210,7 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           toolchain: 1.88.0
-          cache-bin: false
-          cache-shared-key: cache
+          cache: false
 
       - name: Install nextest
         uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
@@ -182,17 +219,14 @@ jobs:
 
       - name: Run tests
         run: |
-          cargo nextest run --release --features sanity-checks
-          cargo test --doc --release --features sanity-checks
+          cargo nextest run --release --locked --features sanity-checks
+          cargo test --doc --release --locked --features sanity-checks
 
   zizmor:
     name: Workflow lint
 
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
-    # Prevent tags and in-repo PRs from triggering this workflow more than once for a commit
-    if: github.ref_type != 'tag' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
 
     permissions:
       contents: read
@@ -210,3 +244,15 @@ jobs:
           # Fork PRs get a read-only token, so annotate inline instead of uploading SARIF
           advanced-security: ${{ github.event_name != 'pull_request' }}
           annotations: ${{ github.event_name == 'pull_request' }}
+
+  release:
+    name: Create release
+
+    needs: ci
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+
+    permissions:
+      actions: read # Download the CI run artifacts
+      contents: write # Create the release
+
+    uses: $/.github/workflows/deploy.yml

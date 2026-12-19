@@ -27,7 +27,7 @@ use rayon::prelude::*;
 use crate::cli::DISPLAY_CHUNKS;
 
 fn main() -> ExitCode {
-    let matches = cli::build_command()
+    let command = cli::build_command()
         // Set the value parser for filters which isn't appropriate to do in the build_command function
         .mut_arg("filters", |arg| {
             arg.value_parser(|x: &str| {
@@ -35,8 +35,10 @@ fn main() -> ExitCode {
             })
         })
         .after_help("Run `oxipng --help` to see full details of all options")
-        .after_long_help("")
-        .get_matches_from(std::env::args());
+        .after_long_help("");
+    let app_name = command.get_name().to_string();
+    let app_version = command.get_version().map(String::from);
+    let matches = command.get_matches_from(std::env::args());
 
     let (mut out_file, out_dir, opts) = match parse_opts_into_struct(&matches) {
         Ok(x) => x,
@@ -81,8 +83,11 @@ fn main() -> ExitCode {
 
     // Include version info in verbose output
     let is_verbose = matches.get_count("verbose") > 0;
-    if is_verbose && !using_stdout {
-        println!("{} {}\n", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    if let Some(app_version) = app_version
+        && is_verbose
+        && !using_stdout
+    {
+        println!("{app_name} {app_version}\n");
     }
 
     let print_summary = !matches.get_flag("quiet") && !using_stdout;
