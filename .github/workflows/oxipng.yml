@@ -143,8 +143,8 @@ jobs:
           cargo nextest run --release --locked --features sanity-checks
           cargo test --doc --release --locked --features sanity-checks
 
-      - name: Build benchmarks
-        run: cargo bench --locked --no-run
+      - name: Check benchmarks build
+        run: cargo check --locked --benches
 
       - name: Build docs
         if: matrix.target == 'x86_64-unknown-linux-gnu'
