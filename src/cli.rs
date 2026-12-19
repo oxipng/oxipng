@@ -38,7 +38,8 @@ pub fn build_command() -> Command {
         .arg(
             Arg::new("optimization")
                 .help("Optimization level (0-6, or max)")
-                .long_help("\
+                .long_help(
+                    "\
 Set the optimization level preset. The default level 2 is quite fast and provides good \
 compression. Lower levels are faster, higher levels provide better compression, though \
 with increasingly diminishing returns.
@@ -53,7 +54,8 @@ with increasingly diminishing returns.
     max => (stable alias for the maximum level)
 
 Manually specifying a compression option (zc, f, etc.) will override the value in the \
-optimization preset, regardless of the order you write the arguments.")
+optimization preset, regardless of the order you write the arguments.",
+                )
                 .short('o')
                 .long("opt")
                 .value_name("level")
@@ -64,9 +66,11 @@ optimization preset, regardless of the order you write the arguments.")
         .arg(
             Arg::new("recursive")
                 .help("Recurse input directories, optimizing all PNG files")
-                .long_help("\
+                .long_help(
+                    "\
 When directories are given as input, traverse the directory trees and optimize all PNG \
-files found (files with “.png” or “.apng” extension).")
+files found (files with “.png” or “.apng” extension).",
+                )
                 .short('r')
                 .long("recursive")
                 .action(ArgAction::SetTrue),
@@ -74,10 +78,12 @@ files found (files with “.png” or “.apng” extension).")
         .arg(
             Arg::new("output_dir")
                 .help("Write output file(s) to <directory>")
-                .long_help("\
+                .long_help(
+                    "\
 Write output file(s) to <directory>. If the directory does not exist, it will be created. \
 Note that this will not preserve the directory structure of the input files when used with \
-'--recursive'.")
+'--recursive'.",
+                )
                 .long("dir")
                 .value_name("directory")
                 .value_parser(value_parser!(PathBuf))
@@ -124,8 +130,11 @@ Note that this will not preserve the directory structure of the input files when
         )
         .arg(
             Arg::new("strip")
-                .help("Strip metadata (safe, all, or comma-separated list)\nCAUTION: 'all' will convert APNGs to standard PNGs")
-                .long_help(format!("\
+                .help(
+                    "Strip metadata (safe, all, or comma-separated list)\nCAUTION: 'all' will convert APNGs to standard PNGs",
+                )
+                .long_help(format!(
+                    "\
 Strip metadata chunks, where <mode> is one of:
 
     safe    =>  Strip all non-critical chunks, except for the following:
@@ -143,11 +152,12 @@ optimization:
     be aborted.
 
 The default when --strip is not passed is to keep all chunks that remain valid.",
-                       DISPLAY_CHUNKS
-                           .iter()
-                           .map(|c| String::from_utf8_lossy(c))
-                           .collect::<Vec<_>>()
-                           .join(", ")))
+                    DISPLAY_CHUNKS
+                        .iter()
+                        .map(|c| String::from_utf8_lossy(c))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))
                 .long("strip")
                 .value_name("mode")
                 .conflicts_with("strip-safe"),
@@ -155,12 +165,14 @@ The default when --strip is not passed is to keep all chunks that remain valid."
         .arg(
             Arg::new("keep")
                 .help("Strip all metadata except in the comma-separated list")
-                .long_help("\
+                .long_help(
+                    "\
 Strip all metadata chunks except those in the comma-separated list. The special value \
 'display' includes chunks that affect the image appearance, equivalent to '--strip safe'.
 
 E.g. '--keep eXIf,display' will strip chunks, keeping only eXIf and those that affect the \
-image appearance.")
+image appearance.",
+                )
                 .long("keep")
                 .value_name("list")
                 .conflicts_with("strip")
@@ -169,11 +181,13 @@ image appearance.")
         .arg(
             Arg::new("alpha")
                 .help("Perform additional alpha channel optimization")
-                .long_help("\
+                .long_help(
+                    "\
 Perform additional optimization on images with an alpha channel, by altering the color \
 values of fully transparent pixels. This is generally recommended for better compression, \
 but take care as while this is “visually lossless”, it is technically a lossy \
-transformation and may be unsuitable for some applications.")
+transformation and may be unsuitable for some applications.",
+                )
                 .short('a')
                 .long("alpha")
                 .action(ArgAction::SetTrue),
@@ -181,7 +195,8 @@ transformation and may be unsuitable for some applications.")
         .arg(
             Arg::new("interlace")
                 .help("Set PNG interlacing (off, on, keep)")
-                .long_help("\
+                .long_help(
+                    "\
 Set the PNG interlacing mode, where <mode> is one of:
 
     off   =>  Remove interlacing from all images that are processed
@@ -189,7 +204,8 @@ Set the PNG interlacing mode, where <mode> is one of:
     keep  =>  Keep the existing interlacing mode of each image
 
 Note that interlacing can add 25-50% to the size of an optimized image. Only use it if you \
-believe the benefits outweigh the costs for your use case.")
+believe the benefits outweigh the costs for your use case.",
+                )
                 .short('i')
                 .long("interlace")
                 .value_name("mode")
@@ -201,14 +217,16 @@ believe the benefits outweigh the costs for your use case.")
         .arg(
             Arg::new("scale16")
                 .help("Forcibly reduce 16-bit images to 8-bit (lossy)")
-                .long_help("\
+                .long_help(
+                    "\
 Forcibly reduce images with 16 bits per channel to 8 bits per channel. This is a lossy \
 operation but can provide significant savings when you have no need for higher depth. \
 Reduction is performed by scaling the values such that, e.g. 0x00FF is reduced to 0x01 \
 rather than 0x00.
 
 Without this flag, 16-bit images will only be reduced in depth if it can be done \
-losslessly.")
+losslessly.",
+                )
                 .long("scale16")
                 .action(ArgAction::SetTrue),
         )
@@ -239,7 +257,8 @@ losslessly.")
         .arg(
             Arg::new("filters")
                 .help("Filters to try (0-9; see '--help' for details)")
-                .long_help("\
+                .long_help(
+                    "\
 Perform compression trials with each of the given filter types. You can specify a \
 comma-separated list, or a range of values. E.g. '-f 0-3' is the same as '-f 0,1,2,3'.
 
@@ -257,7 +276,8 @@ Heuristic strategies (try to find the best delta filter for each line)
     8  =>  BigEnt    Smallest Shannon entropy of bigrams
     9  =>  Brute     Smallest compressed size (slow)
 
-The default value depends on the optimization level preset.")
+The default value depends on the optimization level preset.",
+                )
                 .short('f')
                 .long("filters")
                 .value_name("list"),
@@ -265,21 +285,25 @@ The default value depends on the optimization level preset.")
         .arg(
             Arg::new("fast")
                 .help("Use fast filter evaluation")
-                .long_help("\
+                .long_help(
+                    "\
 Perform a fast compression evaluation of each enabled filter, followed by a single main \
 compression trial of the best result. Note that this is enabled by default and will only \
-be disabled at level 5 or above.")
+be disabled at level 5 or above.",
+                )
                 .long("fast")
                 .action(ArgAction::SetTrue),
         )
         .arg(
             Arg::new("compression")
                 .help("Deflate compression level (0-12)")
-                .long_help("\
+                .long_help(
+                    "\
 Deflate compression level (0-12) for main compression trials. The levels here are defined \
 by the libdeflate compression library.
 
-The default value depends on the optimization level preset.")
+The default value depends on the optimization level preset.",
+                )
                 .long("zc")
                 .value_name("level")
                 .value_parser(0..=12)
@@ -300,8 +324,10 @@ The default value depends on the optimization level preset.")
         .arg(
             Arg::new("no-palette-reduction")
                 .help("Do not change color palette")
-                .long_help("\
-Do not convert to indexed and do not modify an existing color palette.")
+                .long_help(
+                    "\
+Do not convert to indexed and do not modify an existing color palette.",
+                )
                 .long("np")
                 .action(ArgAction::SetTrue),
         )
@@ -314,27 +340,33 @@ Do not convert to indexed and do not modify an existing color palette.")
         .arg(
             Arg::new("no-reductions")
                 .help("Do not perform any transformations")
-                .long_help("\
-Do not perform any transformations and do not deinterlace by default.")
+                .long_help(
+                    "\
+Do not perform any transformations and do not deinterlace by default.",
+                )
                 .long("nx")
                 .action(ArgAction::SetTrue),
         )
         .arg(
             Arg::new("no-recoding")
                 .help("Do not recompress unless transformations occur")
-                .long_help("\
+                .long_help(
+                    "\
 Do not recompress IDAT unless required due to transformations. Recompression of other \
 compressed chunks (such as iCCP) will also be disabled. Note that the combination of \
-'--nx' and '--nz' will fully disable all optimization.")
+'--nx' and '--nz' will fully disable all optimization.",
+                )
                 .long("nz")
                 .action(ArgAction::SetTrue),
         )
         .arg(
             Arg::new("fix")
                 .help("Disable checksum validation")
-                .long_help("\
+                .long_help(
+                    "\
 Do not perform checksum validation of PNG chunks. This may allow some files with errors to \
-be processed successfully. The output will always have correct checksums.")
+be processed successfully. The output will always have correct checksums.",
+                )
                 .long("fix")
                 .action(ArgAction::SetTrue),
         )
@@ -347,9 +379,11 @@ be processed successfully. The output will always have correct checksums.")
         .arg(
             Arg::new("zopfli")
                 .help("Use the much slower but stronger Zopfli compressor")
-                .long_help("\
+                .long_help(
+                    "\
 Use the much slower but stronger Zopfli compressor for main compression trials. \
-Recommended use is with '-o max' and '--fast'.")
+Recommended use is with '-o max' and '--fast'.",
+                )
                 .short('z')
                 .short_alias('Z') // Kept for backwards compatibility
                 .long("zopfli")
@@ -358,9 +392,11 @@ Recommended use is with '-o max' and '--fast'.")
         .arg(
             Arg::new("iterations")
                 .help("Number of Zopfli iterations")
-                .long_help("\
+                .long_help(
+                    "\
 Set the number of iterations to use for Zopfli compression. Using fewer iterations may \
-speed up compression for large files. This option requires '--zopfli' to be set.")
+speed up compression for large files. This option requires '--zopfli' to be set.",
+                )
                 .long("zi")
                 .value_name("iterations")
                 .default_value("15")
@@ -370,9 +406,11 @@ speed up compression for large files. This option requires '--zopfli' to be set.
         .arg(
             Arg::new("iterations-without-improvement")
                 .hide_short_help(true)
-                .long_help("\
+                .long_help(
+                    "\
 Stop Zopfli compression after this number of iterations without improvement. Use this in \
-conjunction with a high value for '--zi' to achieve better compression in reasonable time.")
+conjunction with a high value for '--zi' to achieve better compression in reasonable time.",
+                )
                 .long("ziwi")
                 .value_name("iterations")
                 .value_parser(value_parser!(NonZeroU64))
@@ -381,9 +419,11 @@ conjunction with a high value for '--zi' to achieve better compression in reason
         .arg(
             Arg::new("brute-level")
                 .hide_short_help(true)
-                .long_help("\
+                .long_help(
+                    "\
 Set the libdeflate compression level to use with the Brute filter strategy. Sane values \
-are 1-5. Higher values are not necessarily better.")
+are 1-5. Higher values are not necessarily better.",
+                )
                 .long("brute-level")
                 .value_name("level")
                 .value_parser(1..=12),
@@ -391,9 +431,11 @@ are 1-5. Higher values are not necessarily better.")
         .arg(
             Arg::new("brute-lines")
                 .hide_short_help(true)
-                .long_help("\
+                .long_help(
+                    "\
 Set the number of lines to compress at once with the Brute filter strategy. Sane values \
-are 2-16. Higher values are not necessarily better.")
+are 2-16. Higher values are not necessarily better.",
+                )
                 .long("brute-lines")
                 .value_name("lines")
                 .value_parser(value_parser!(usize)),
@@ -401,12 +443,14 @@ are 2-16. Higher values are not necessarily better.")
         .arg(
             Arg::new("timeout")
                 .help("Maximum amount of time to spend on optimizations")
-                .long_help("\
+                .long_help(
+                    "\
 Maximum amount of time, in seconds, to spend on optimizations. Oxipng will check the \
 timeout before each transformation or compression trial, and will stop trying to optimize \
 the file if the timeout is exceeded. Note that this does not cut short any operations that \
 are already in progress, so it is currently of limited effectiveness for large files with \
-high compression levels.")
+high compression levels.",
+                )
                 .long("timeout")
                 .value_name("secs")
                 .value_parser(value_parser!(u64)),
@@ -414,14 +458,16 @@ high compression levels.")
         .arg(
             Arg::new("max-size")
                 .help("Skip image if the decompressed size exceeds this limit")
-                .long_help("\
+                .long_help(
+                    "\
 Maximum size to allow for the input image. If the raw, decompressed image data (or the \
 file size) of the image exceeds this size, it will be skipped. This is useful for limiting \
 memory usage or avoiding long processing times on large images. The value may be specified \
 with a unit suffix such as k, KB, m, MB, etc.
 
 The decompressed size of an image is roughly equal to width * height * bit-depth / 8. E.g. \
-a 1920x1080 image with 24-bit color depth would be roughly 6MB.")
+a 1920x1080 image with 24-bit color depth would be roughly 6MB.",
+                )
                 .long("max-raw-size")
                 .value_name("bytes")
                 .value_parser(|s: &str| parse_size(s)),
@@ -429,12 +475,14 @@ a 1920x1080 image with 24-bit color depth would be roughly 6MB.")
         .arg(
             Arg::new("threads")
                 .help("Number of threads to use [default: num logical CPUs]")
-                .long_help("\
+                .long_help(
+                    "\
 Set the maximum number of threads to use. Oxipng uses multithreading to evaluate multiple \
 optimizations on the same file in parallel as well as process multiple files in parallel. \
 You can set this to a lower value if you need to limit memory or CPU usage.
 
-[default: num logical CPUs]")
+[default: num logical CPUs]",
+                )
                 .short('t')
                 .long("threads")
                 .value_name("num")
@@ -443,9 +491,11 @@ You can set this to a lower value if you need to limit memory or CPU usage.
         .arg(
             Arg::new("parallel-files")
                 .help("Process multiple files sequentially")
-                .long_help("\
+                .long_help(
+                    "\
 Process multiple files sequentially rather than in parallel. Use this if you need \
-determinism in the processing order. Note this is not necessary if using '--threads 1'.")
+determinism in the processing order. Note this is not necessary if using '--threads 1'.",
+                )
                 .long("sequential")
                 .action(ArgAction::SetFalse),
         )
