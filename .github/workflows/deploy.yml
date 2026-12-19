@@ -41,7 +41,6 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           toolchain: nightly
-          # Nothing is compiled here, so the cache is dead weight and a poisoning vector
           cache: false
 
       - name: Install cargo-deb
@@ -59,7 +58,9 @@ jobs:
           name: Oxipng binary (${{ matrix.target }})
           path: target
 
-      - name: Generate up to date manual
+      - name: Generate man pages
+        env:
+          SKIP_MANUAL_TXT_GENERATION: 1
         run: scripts/manual.sh
 
       - name: Build archives

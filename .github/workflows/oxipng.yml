@@ -116,10 +116,19 @@ jobs:
             *) choco install yq;; # Windows
           esac
 
-      - name: Set the Oxipng version
+      - name: Check and set the Oxipng version
         shell: bash
         run: |
           GIT_COMMIT_NAME="$(git describe --tags --always --match 'v*')"
+          if
+            [ "$GITHUB_EVENT_NAME" = 'push' ] && [ "$GITHUB_REF_TYPE" = 'tag' ] &&
+            [ "$(yq '.package.version' Cargo.toml)" != "${GIT_COMMIT_NAME#v}" ]
+          then
+            echo '⚠️ The tag version does not match the Cargo manifest version.' \
+              'Please commit an updated Cargo manifest, if appropriate, and push the tag again.'
+            exit 1
+          fi
+
           yq ".package.version = \"${GIT_COMMIT_NAME#v}\"" -i Cargo.toml
           cargo update -p oxipng # Bump the lockfile to match
 
@@ -140,15 +149,25 @@ jobs:
 
       - name: Run tests
         run: |
-          cargo nextest run --release --locked --features sanity-checks
-          cargo test --doc --release --locked --features sanity-checks
+          cargo nextest run --locked --features sanity-checks
+          cargo test --doc --locked --features sanity-checks
 
       - name: Check benchmarks build
         run: cargo check --locked --benches
 
       - name: Build docs
         if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: cargo doc --release --locked --no-deps
+        run: cargo doc --locked --no-deps
+
+      - name: Check MANUAL.txt freshness
+        if: matrix.target == 'x86_64-unknown-linux-gnu' && github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          SKIP_MANPAGES_GENERATION=1 scripts/manual.sh
+          if ! git diff -s --exit-code -- MANUAL.txt; then
+            echo '⚠️ The committed manual does not match the manual that would be generated for this version.' \
+              'Please commit an updated manual, if appropriate, and push the tag again.'
+            exit 1
+          fi
 
       - name: Build CLI binary
         run: cargo build --release --locked -Zbuild-std
