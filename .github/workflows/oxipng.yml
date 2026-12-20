@@ -102,34 +102,38 @@ jobs:
         with:
           tool: cargo-hack,clippy-sarif,sarif-fmt
 
-      # taiki-e/install-action requires unzip on Windows to install
-      # mikefarah/yq, which is not always available, Debian/Ubuntu still do
-      # not ship yq-go in the distribution versions we use, and the
-      # official Docker image is not meant for in-place updates. So let's
-      # resort to OS-specific installation methods here
-      - name: Install yq-go
-        shell: bash
-        run: |
-          case "$OSTYPE" in
-            linux*) go install github.com/mikefarah/yq/v4@c445872bc57a912fb752f753abb620fd249f8f09;;
-            darwin*) brew install yq;;
-            *) choco install yq;; # Windows
-          esac
-
+      # Uses only tools every runner image ships with, so nothing unpinned
+      # gets installed into the job that builds the release binaries
       - name: Check and set the Oxipng version
         shell: bash
         run: |
+          manifest_version() {
+            # -j leaves out the newline, which a native jq.exe would turn into CRLF
+            cargo metadata --format-version 1 --no-deps |
+              jq -j '.packages[] | select(.name == "oxipng").version'
+          }
+
           GIT_COMMIT_NAME="$(git describe --tags --always --match 'v*')"
+          VERSION="${GIT_COMMIT_NAME#v}"
           if
             [ "$GITHUB_EVENT_NAME" = 'push' ] && [ "$GITHUB_REF_TYPE" = 'tag' ] &&
-            [ "$(yq '.package.version' Cargo.toml)" != "${GIT_COMMIT_NAME#v}" ]
+            [ "$(manifest_version)" != "$VERSION" ]
           then
             echo '⚠️ The tag version does not match the Cargo manifest version.' \
               'Please commit an updated Cargo manifest, if appropriate, and push the tag again.'
             exit 1
           fi
 
-          yq ".package.version = \"${GIT_COMMIT_NAME#v}\"" -i Cargo.toml
+          awk -v version="$VERSION" '
+            /^\[/ { in_package = /^\[package\]/ }
+            in_package && /^version *=/ { sub(/"[^"]*"/, "\"" version "\"") }
+            { print }
+          ' Cargo.toml > Cargo.toml.new
+          mv Cargo.toml.new Cargo.toml
+          if [ "$(manifest_version)" != "$VERSION" ]; then
+            echo "Failed to set the version to $VERSION in Cargo.toml" >&2
+            exit 1
+          fi
           cargo update -p oxipng # Bump the lockfile to match
 
       - name: Run rustfmt
