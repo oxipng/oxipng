@@ -59,9 +59,7 @@ jobs:
           path: target
 
       - name: Generate man pages
-        env:
-          SKIP_MANUAL_TXT_GENERATION: 1
-        run: scripts/manual.sh
+        run: cargo xtask mangen
 
       - name: Build archives
         working-directory: target
