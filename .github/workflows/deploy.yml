@@ -85,9 +85,8 @@ jobs:
       - name: Retrieve ${{ matrix.target }} binary
         uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
         with:
-          workflow: oxipng.yml
-          commit: ${{ github.sha }}
-          workflow_conclusion: "" # The build workflow calls us once the artifact is ready, so no need for filtering
+          # The run that called us, so a newer run for the same commit can't be picked instead
+          run_id: ${{ github.run_id }}
           name: Oxipng binary (${{ matrix.target }})
           path: target
 
