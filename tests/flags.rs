@@ -692,6 +692,12 @@ fn zopfli_mode() {
         BitDepth::Eight,
     );
 }
+/// Read a path from the JSON output. Comparing it as a `Path` ignores the separator,
+/// which is changed to `\\` on Windows when the glob expansion finds the file.
+fn json_path(value: &Value) -> &Path {
+    Path::new(value.as_str().expect("Not a string"))
+}
+
 #[test]
 fn json_success() {
     let path = "tests/files/json.png";
@@ -703,9 +709,9 @@ fn json_success() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let data: Value = serde_json::from_str(&stdout).expect("Failed to parse JSON");
     let result = &data["results"][0];
-    assert_eq!(result["input"], path);
+    assert_eq!(json_path(&result["input"]), Path::new(path));
     assert_eq!(result["status"], "success");
-    assert_eq!(result["output"], path);
+    assert_eq!(json_path(&result["output"]), Path::new(path));
     assert_eq!(result["insize"], result["outsize"]);
 }
 
@@ -721,7 +727,7 @@ fn json_dry_run() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let data: Value = serde_json::from_str(&stdout).expect("Failed to parse JSON");
     let result = &data["results"][0];
-    assert_eq!(result["input"], path);
+    assert_eq!(json_path(&result["input"]), Path::new(path));
     assert_eq!(result["status"], "success");
     assert_eq!(result["output"], Value::Null);
     let result2 = &data["results"][1];
