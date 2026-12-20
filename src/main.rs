@@ -226,6 +226,10 @@ fn collect_files(
 
 #[cfg(windows)]
 fn apply_glob_pattern(path: PathBuf) -> Vec<PathBuf> {
+    // `[` and `]` are valid in file names, so an existing file is not a pattern
+    if path.exists() {
+        return vec![path];
+    }
     let matches = path
         .to_str()
         // Use MatchOptions::default() to disable case-sensitivity
