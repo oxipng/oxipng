@@ -177,6 +177,7 @@ jobs:
     needs:
       - ci
       - checks
+      - test
     if: github.event_name == 'push' && github.ref_type == 'tag'
 
     permissions:
