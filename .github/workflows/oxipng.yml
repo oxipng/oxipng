@@ -162,7 +162,7 @@ jobs:
       - name: Check MANUAL.txt freshness
         if: matrix.target == 'x86_64-unknown-linux-gnu' && github.event_name == 'push' && github.ref_type == 'tag'
         run: |
-          SKIP_MANPAGES_GENERATION=1 scripts/manual.sh
+          scripts/manual.sh
           if ! git diff -s --exit-code -- MANUAL.txt; then
             echo '⚠️ The committed manual does not match the manual that would be generated for this version.' \
               'Please commit an updated manual, if appropriate, and push the tag again.'
