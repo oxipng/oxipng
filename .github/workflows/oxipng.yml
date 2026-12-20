@@ -96,9 +96,12 @@ jobs:
       - name: Check and set the Oxipng version
         shell: bash
         run: |
-          GIT_COMMIT_NAME="$(git describe --tags --always --match 'v*')"
           OXIPNG_VERSION="$(cargo metadata --format-version 1 --no-deps --frozen |
             jq -r '.packages[] | select(.name == "oxipng").version')"
+          if ! GIT_COMMIT_NAME="$(git describe --tags --match 'v*' 2>/dev/null)"; then
+            # Forks usually don't have the upstream tags
+            GIT_COMMIT_NAME="v$OXIPNG_VERSION-g$(git rev-parse --short HEAD)"
+          fi
           readonly OXIPNG_COMMIT_VERSION="${GIT_COMMIT_NAME#v}"
 
           if
