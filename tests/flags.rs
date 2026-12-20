@@ -728,3 +728,17 @@ fn json_dry_run() {
     assert_eq!(result2["input"], path2);
     assert_eq!(result2["status"], "error");
 }
+
+#[test]
+fn json_control_chars() {
+    let path = "tests/files/control chars \x01 \x1b.png";
+    let output = Command::new(env!("CARGO_BIN_EXE_oxipng"))
+        .args(["--json", "--dry-run", path])
+        .output()
+        .expect("Failed to run executable");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let data: Value = serde_json::from_str(&stdout).expect("Failed to parse JSON");
+    let result = &data["results"][0];
+    assert_eq!(result["input"], path);
+    assert_eq!(result["status"], "error");
+}

@@ -609,14 +609,22 @@ fn json_output(files: &[(InFile, OutFile)], results: &[OptimizationResult]) {
 }
 
 fn json_escape(string: &str) -> String {
-    string
-        .replace("\\", "\\\\")
-        .replace("\"", "\\\"")
-        .replace("\n", "\\n")
-        .replace("\t", "\\t")
-        .replace("\r", "\\r")
-        .replace("\x08", "\\b")
-        .replace("\x0c", "\\f")
+    let mut escaped = String::with_capacity(string.len());
+    for c in string.chars() {
+        match c {
+            '\\' => escaped.push_str("\\\\"),
+            '"' => escaped.push_str("\\\""),
+            '\n' => escaped.push_str("\\n"),
+            '\t' => escaped.push_str("\\t"),
+            '\r' => escaped.push_str("\\r"),
+            '\x08' => escaped.push_str("\\b"),
+            '\x0c' => escaped.push_str("\\f"),
+            // JSON doesn't allow any other control character unescaped
+            c if c < ' ' => escaped.push_str(&format!("\\u{:04x}", c as u32)),
+            c => escaped.push(c),
+        }
+    }
+    escaped
 }
 
 /// Format byte counts as IEC units to 3 significant figures.
@@ -646,7 +654,7 @@ fn format_bytes(count: i64, include_raw: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::format_bytes;
+    use super::{format_bytes, json_escape};
 
     #[test]
     fn test_format_bytes() {
@@ -655,5 +663,12 @@ mod tests {
         assert_eq!(format_bytes(12_500_000, false), "11.9 MiB");
         assert_eq!(format_bytes(2_000_000_000, false), "1.86 GiB");
         assert_eq!(format_bytes(-1024, false), "-1.00 KiB");
+    }
+
+    #[test]
+    fn test_json_escape() {
+        assert_eq!(json_escape("\\ \" \n \t \r"), r#"\\ \" \n \t \r"#);
+        assert_eq!(json_escape("\x08 \x0c"), r"\b \f");
+        assert_eq!(json_escape("\x01 \x1b[2J"), r"\u0001 \u001b[2J");
     }
 }
