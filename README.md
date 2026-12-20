@@ -1,9 +1,9 @@
 # Oxipng
 
-[![Build Status](https://github.com/oxipng/oxipng/workflows/oxipng/badge.svg)](https://github.com/oxipng/oxipng/actions?query=branch%3Amaster)
-[![Version](https://img.shields.io/crates/v/oxipng.svg)](https://crates.io/crates/oxipng)
-[![License](https://img.shields.io/crates/l/oxipng.svg)](https://github.com/oxipng/oxipng/blob/master/LICENSE)
-[![Docs](https://docs.rs/oxipng/badge.svg)](https://docs.rs/oxipng)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/oxipng/oxipng/oxipng.yml?branch=master&label=build)](https://github.com/oxipng/oxipng/actions/workflows/oxipng.yml?query=branch%3Amaster)
+[![Version](https://img.shields.io/crates/v/oxipng)](https://crates.io/crates/oxipng)
+[![License](https://img.shields.io/crates/l/oxipng)](https://github.com/oxipng/oxipng/blob/master/LICENSE)
+[![Docs](https://img.shields.io/docsrs/oxipng)](https://docs.rs/oxipng)
 
 ## Overview
 
@@ -26,14 +26,14 @@ Oxipng is known to be packaged for the environments listed below.
 
 Alternatively, Oxipng can be installed from Cargo, via the following command:
 
-```
+```bash
 cargo install oxipng
 ```
 
 Oxipng can also be built from source using the latest stable or nightly Rust.
 This is primarily useful for developing on Oxipng.
 
-```
+```bash
 git clone https://github.com/oxipng/oxipng.git
 cd oxipng
 cargo build --release
@@ -48,7 +48,7 @@ Oxipng follows Semantic Versioning.
 
 Oxipng is a command-line utility. An example usage, suitable for web, may be the following:
 
-```
+```bash
 oxipng -o 4 --strip safe --alpha *.png
 ```
 
@@ -161,4 +161,4 @@ An independent benchmark is linked here with permission by the author:\
 
 ## License
 
-Oxipng is open-source software, distributed under the MIT license.
+Oxipng is open-source software, distributed under the [MIT license](LICENSE).
