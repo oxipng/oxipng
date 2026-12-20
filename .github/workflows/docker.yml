@@ -39,7 +39,7 @@ jobs:
       push: ${{ github.event_name != 'pull_request' }}
       cache: ${{ github.event_name != 'workflow_dispatch' || inputs.use_cache }}
       # We don't sign the image because ghcr.io doesn't support OCI Referrers API yet, and the fallback relies on pushing new tags on each build
-      # https://github.com/docker/github-builder/issues/109#issuecomment-3885082486
+      # https://github.com/docker/github-builder/issues/109#issuecomment-3885082486
       # https://github.com/opencontainers/distribution-spec/blob/v1.1.0/spec.md#backwards-compatibility
       sign: false
       sbom: true
