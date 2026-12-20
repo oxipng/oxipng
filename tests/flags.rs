@@ -693,6 +693,25 @@ fn zopfli_mode() {
     );
 }
 #[test]
+#[cfg(windows)]
+fn glob_prefers_existing_file() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("glob_prefers_existing_file");
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["a[1].png", "a1.png"] {
+        std::fs::copy("tests/files/json.png", dir.join(name)).unwrap();
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_oxipng"))
+        .args(["--json", "--dry-run", "a[1].png"])
+        .current_dir(&dir)
+        .output()
+        .expect("Failed to run executable");
+    std::fs::remove_dir_all(&dir).ok();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let data: Value = serde_json::from_str(&stdout).expect("Failed to parse JSON");
+    assert_eq!(data["results"][0]["input"], "a[1].png");
+}
+
+#[test]
 fn json_success() {
     let path = "tests/files/json.png";
     let output = Command::new(env!("CARGO_BIN_EXE_oxipng"))
