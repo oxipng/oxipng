@@ -119,7 +119,10 @@ jobs:
       - name: Check and set the Oxipng version
         shell: bash
         run: |
-          GIT_COMMIT_NAME="$(git describe --tags --always --match 'v*')"
+          if ! GIT_COMMIT_NAME="$(git describe --tags --match 'v*' 2>/dev/null)"; then
+            # Forks usually don't have the upstream tags
+            GIT_COMMIT_NAME="v$(yq '.package.version' Cargo.toml)-g$(git rev-parse --short HEAD)"
+          fi
           if
             [ "$GITHUB_EVENT_NAME" = 'push' ] && [ "$GITHUB_REF_TYPE" = 'tag' ] &&
             [ "$(yq '.package.version' Cargo.toml)" != "${GIT_COMMIT_NAME#v}" ]
