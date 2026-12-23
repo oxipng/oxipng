@@ -496,24 +496,35 @@ fn pairwise_swap_search(remapping: &mut [usize], matrix: &CoOccurrenceMatrix, ma
                 let vb = remapping[b];
                 let row_a = matrix.row(va);
                 let row_b = matrix.row(vb);
-                let mut delta: i64 = 0;
-                // Dist diff is calculated as: (b - i).abs() - (a - i).abs()
-                // Split by index ranges so we can simplify the calculation and avoid checks to skip a and b
+
+                // The cost change associated with swapping a and b is the sum of
+                //      weight_diff[i] * distance_diff[i]
+                // over all indices i, except a and b, where
+                //      weight_diff[i] = row_a[vi] - row_b[vi]
+                //      distance_diff[i] = (b - i).abs() - (a - i).abs()
+
                 let dist = (b - a) as i64;
-                for &vi in &remapping[..a] {
-                    let weight_diff = row_a[vi] as i64 - row_b[vi] as i64;
-                    delta += weight_diff * dist;
-                }
-                for (off, &vi) in remapping[(a + 1)..b].iter().enumerate() {
-                    let i = (a + 1 + off) as i64;
-                    let weight_diff = row_a[vi] as i64 - row_b[vi] as i64;
-                    let dist_diff = (a + b) as i64 - 2 * i;
-                    delta += weight_diff * dist_diff;
-                }
-                for &vi in &remapping[(b + 1)..] {
-                    let weight_diff = row_a[vi] as i64 - row_b[vi] as i64;
-                    delta -= weight_diff * dist;
-                }
+                let sum = (b + a) as i64;
+
+                // i < a,       distance_diff[i] = dist
+                let weight_diff = remapping[..a]
+                    .iter()
+                    .map(|&vi| row_a[vi] as i64 - row_b[vi] as i64);
+                let mut delta = weight_diff.sum::<i64>() * dist;
+
+                // a < i < b,   distance_diff[i] = sum - 2*i
+                let weight_diff = remapping[(a + 1)..b]
+                    .iter()
+                    .map(|&vi| row_a[vi] as i64 - row_b[vi] as i64);
+                let dist_diff = ((a + 1)..b).map(|i| sum - 2 * i as i64);
+                delta += weight_diff.zip(dist_diff).map(|(w, d)| w * d).sum::<i64>();
+
+                // b < i,       distance_diff[i] = -dist
+                let weight_diff = remapping[(b + 1)..]
+                    .iter()
+                    .map(|&vi| row_a[vi] as i64 - row_b[vi] as i64);
+                delta -= weight_diff.sum::<i64>() * dist;
+
                 if delta < 0 {
                     remapping.swap(a, b);
                     swaps += 1;
