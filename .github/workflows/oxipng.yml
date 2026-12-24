@@ -15,11 +15,10 @@ on:
     types:
       - opened
       - synchronize
-  workflow_dispatch:
 
 concurrency:
-  # If we ever end up with two concurrent CI jobs for the same commit and trigger ref, the former should be cancelled
-  group: ci-${{ github.sha }}-${{ github.ref }}
+  # If we ever end up with two concurrent CI jobs for the same commit and trigger ref type, the former should be cancelled
+  group: ci-${{ github.sha }}-${{ github.ref_type }}
   cancel-in-progress: true
 
 permissions: {}
