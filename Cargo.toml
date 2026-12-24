@@ -46,6 +46,7 @@ image = { version = "0.25.9", default-features = false, features = ["png"], opti
 indexmap = "2.14.0"
 libdeflater = "1.25.2"
 log = "0.4.31"
+mimalloc = { version = "3.7.3", optional = true }
 parse-size = { version = "1.1.0", optional = true }
 rayon = { version = "1.11.0", optional = true }
 rgb = "0.8.53"
@@ -64,6 +65,11 @@ travis-ci = { branch = "master", repository = "oxipng/oxipng" }
 
 [features]
 default = ["binary", "parallel", "zopfli"]
+# Whether to use mimalloc as a global allocator, instead of Rust's default
+# memory allocator. This feature is meant for internal use only at working
+# around musl's slow memory allocator for upstream Oxipng builds, and may
+# change without notice at any time.
+__private_mimalloc_global_allocator = ["dep:mimalloc"]
 binary = ["dep:clap", "dep:env_logger", "dep:glob", "dep:parse-size"]
 freestanding = ["libdeflater/freestanding"]
 parallel = ["dep:rayon", "indexmap/rayon"]

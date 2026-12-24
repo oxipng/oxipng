@@ -170,9 +170,10 @@ jobs:
           fi
 
       - name: Build CLI binary
-        run: cargo build --release --locked -Zbuild-std
         env:
           RUSTFLAGS: "-Zlocation-detail=none -Zunstable-options -Cpanic=immediate-abort"
+        run: cargo build --release --locked -Zbuild-std
+          ${{ endsWith(matrix.target, '-musl') && '--features=__private_mimalloc_global_allocator' || '' }}
 
       - name: Upload CLI binary as artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
