@@ -5,7 +5,12 @@ on:
     tags:
       - v*.*.*
     branches:
-      - "*"
+      # A double star includes "namespaced" branches like `feat/branch` and
+      # those created by GitHub's merge queue feature (`gh-readonly-queue/<base
+      # branch>`). See:
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#filter-pattern-cheat-sheet
+      # https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue#triggering-merge-group-checks-with-third-party-ci-providers
+      - "**"
   pull_request:
     types:
       - opened
