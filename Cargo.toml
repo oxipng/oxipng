@@ -2,7 +2,7 @@
 authors = ["Joshua Holmer <jholmer.in@gmail.com>"]
 categories = ["command-line-utilities", "compression"]
 description = "A lossless PNG compression optimizer"
-keywords = ["png", "image-compression", "optimization", "multi-threading", "lossless"]
+keywords = ["image-compression", "lossless", "multi-threading", "optimization", "png"]
 documentation = "https://docs.rs/oxipng"
 edition = "2024"
 exclude = [
@@ -22,14 +22,17 @@ repository = "https://github.com/oxipng/oxipng"
 version = "10.2.1"
 rust-version = "1.88.0"
 
-[badges]
-travis-ci = { repository = "oxipng/oxipng", branch = "master" }
-maintenance = { status = "actively-developed" }
+[package.metadata.deb]
+assets = [
+  ["target/release/oxipng", "usr/bin/", "755"],
+  ["target/xtask/mangen/manpages/oxipng.1", "usr/share/man/man1/", "644"],
+  ["README.md", "usr/share/doc/oxipng/", "644"],
+  ["CHANGELOG.md", "usr/share/doc/oxipng/", "644"],
+]
 
 [[bin]]
 doc = false
 name = "oxipng"
-path = "src/main.rs"
 required-features = ["binary"]
 
 [[bench]]
@@ -37,9 +40,9 @@ name = "zopfli"
 required-features = ["zopfli"]
 
 [dependencies]
-clap = { version = "4.6.0", optional = true, features = ["wrap_help"] }
-env_logger = { version = "0.11.10", optional = true, default-features = false, features = ["auto-color"] }
-image = { version = "0.25.9", optional = true, default-features = false, features = ["png"] }
+clap = { version = "4.6.0", features = ["wrap_help"], optional = true }
+env_logger = { version = "0.11.10", default-features = false, features = ["auto-color"], optional = true }
+image = { version = "0.25.9", default-features = false, features = ["png"], optional = true }
 indexmap = "2.14.0"
 libdeflater = "1.25.2"
 log = "0.4.31"
@@ -47,49 +50,26 @@ parse-size = { version = "1.1.0", optional = true }
 rayon = { version = "1.11.0", optional = true }
 rgb = "0.8.53"
 rustc-hash = "2.1.2"
-zopfli = { version = "0.8.3", optional = true, default-features = false, features = ["std", "zlib"] }
-
-[target.'cfg(windows)'.dependencies]
-glob = { version = "0.3.3", optional = true }
+zopfli = { version = "0.8.3", default-features = false, features = ["std", "zlib"], optional = true }
 
 [dev-dependencies]
 serde_json = "1.0.150"
 
+[target."cfg(windows)".dependencies]
+glob = { version = "0.3.3", optional = true }
+
+[badges]
+maintenance = { status = "actively-developed" }
+travis-ci = { branch = "master", repository = "oxipng/oxipng" }
+
 [features]
-binary = ["dep:clap", "dep:glob", "dep:env_logger", "dep:parse-size"]
 default = ["binary", "parallel", "zopfli"]
-parallel = ["dep:rayon", "indexmap/rayon"]
+binary = ["dep:clap", "dep:env_logger", "dep:glob", "dep:parse-size"]
 freestanding = ["libdeflater/freestanding"]
+parallel = ["dep:rayon", "indexmap/rayon"]
 sanity-checks = ["dep:image"]
-zopfli = ["dep:zopfli"]
 system-libdeflate = ["libdeflater/dynamic"]
-
-[lib]
-name = "oxipng"
-path = "src/lib.rs"
-
-[profile.dev]
-opt-level = 2
-
-[profile.release]
-lto = "fat"
-strip = "symbols"
-panic = "abort"
-
-[package.metadata.deb]
-assets = [
-    ["target/release/oxipng", "usr/bin/", "755"],
-    ["target/xtask/mangen/manpages/oxipng.1", "usr/share/man/man1/", "644"],
-    ["README.md", "usr/share/doc/oxipng/", "644"],
-    ["CHANGELOG.md", "usr/share/doc/oxipng/", "644"],
-]
-
-[lints.rust]
-missing_copy_implementations = "deny"
-missing_debug_implementations = "deny"
-trivial_casts = "warn"
-trivial_numeric_casts = "warn"
-unused_import_braces = "warn"
+zopfli = ["dep:zopfli"]
 
 [lints.clippy]
 cloned_instead_of_copied = "warn"
@@ -117,3 +97,18 @@ unnecessary_semicolon = "warn"
 unseparated_literal_suffix = "warn"
 use_self = "warn"
 useless_let_if_seq = "warn"
+
+[lints.rust]
+missing_copy_implementations = "deny"
+missing_debug_implementations = "deny"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unused_import_braces = "warn"
+
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+strip = "symbols"
+lto = "fat"
+panic = "abort"
