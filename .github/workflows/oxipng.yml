@@ -135,7 +135,7 @@ jobs:
           set -o pipefail;
           cargo hack clippy --no-deps --all-targets $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS  \
             --feature-powerset \
-            --exclude-features sanity-checks,system-libdeflate \
+            --exclude-features sanity-checks,system-libdeflate,__private_mimalloc_global_allocator,__private_mimalloc_global_allocator_only_for_musl_target \
             --message-format=json -- -D warnings \
           | clippy-sarif
           | tee clippy-results.sarif
