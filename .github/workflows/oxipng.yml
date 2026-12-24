@@ -126,8 +126,10 @@ jobs:
             exit # Skip manifest modification if nothing is to be modified
           fi
 
-          pip3 install tomlkit==0.15.3
-          python3 <<SET_VERSION_SCRIPT
+          pipx run /dev/fd/0 <<SET_VERSION_SCRIPT
+          # /// script
+          # dependencies = ["tomlkit==0.15.3"]
+          # ///
           import pathlib, tomlkit
           cargo_manifest_path = pathlib.Path("Cargo.toml")
           cargo_manifest = tomlkit.parse(cargo_manifest_path.read_text(encoding="utf-8"))
