@@ -126,7 +126,7 @@ jobs:
             exit # Skip manifest modification if nothing is to be modified
           fi
 
-          pipx run /dev/fd/0 <<SET_VERSION_SCRIPT
+          pipx run /dev/stdin <<SET_VERSION_SCRIPT
           # /// script
           # dependencies = ["tomlkit==0.15.3"]
           # ///
