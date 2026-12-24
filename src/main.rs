@@ -26,6 +26,19 @@ use rayon::prelude::*;
 
 use crate::cli::DISPLAY_CHUNKS;
 
+/// The default heap memory allocator provided by the Rust standard library may have subpar
+/// performance in some platforms, so the binary size and dependency tree size costs of replacing it
+/// with `mimalloc` are worth it.
+///
+/// Currently (2026-12-24), that's the case for `*-musl` targets, as `musl`'s heap memory routines
+/// are known to offer significantly inferior performance than those of other system C libraries;
+/// see: <https://github.com/oxipng/oxipng/issues/905>. But we keep the policy (when to replace the
+/// the global allocator) separate of the mechanism (actually replacing it) through an internal
+/// Cargo feature for better portability than hardcoding an allocator swap for a target.
+#[cfg(feature = "__private_mimalloc_global_allocator")]
+#[global_allocator]
+static GLOBAL_ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() -> ExitCode {
     let command = cli::build_command()
         // Set the value parser for filters which isn't appropriate to do in the build_command function

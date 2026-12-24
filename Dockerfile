@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/root/.cargo/git/db \
   --mount=type=cache,target=/root/.cargo/registry/cache \
   --mount=type=cache,target=/root/.cargo/registry/index \
   xx-info env && \
-  xx-cargo build --release --locked && \
+  xx-cargo build --release --locked --features=__private_mimalloc_global_allocator && \
   xx-verify "/src/target/$(xx-cargo --print-target-triple)/release/oxipng" && \
   cp "/src/target/$(xx-cargo --print-target-triple)/release/oxipng" /src/target/oxipng
 
