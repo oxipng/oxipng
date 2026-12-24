@@ -43,11 +43,16 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
+            const workflow_id = (await github.rest.actions.getWorkflowRun({
+              owner,
+              repo,
+              run_id: context.runId,
+            })).data.workflow_id;
 
             const { data } = await github.rest.actions.listWorkflowRuns({
               owner,
               repo,
-              workflow_id: process.env.GITHUB_WORKFLOW_REF,
+              workflow_id,
               status: 'cancelled',
               per_page: 1,
             });
