@@ -134,7 +134,8 @@ jobs:
         run: >
           set -o pipefail;
           cargo hack clippy --no-deps --all-targets $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS  \
-            --feature-powerset --exclude-features sanity-checks,system-libdeflate \
+            --feature-powerset \
+            --exclude-features sanity-checks,system-libdeflate \
             --message-format=json -- -D warnings \
           | clippy-sarif
           | tee clippy-results.sarif
@@ -173,6 +174,7 @@ jobs:
         run:
           cargo build --release --locked $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
           -Zpanic-immediate-abort -Zbuild-std=core,std,alloc,panic_abort
+          --features=__private_mimalloc_global_allocator_only_for_musl_target
 
       # Uploading artifacts through a non-JS or non-Docker action step requires this boilerplate. See:
       # https://github.com/actions/toolkit/issues/2009
