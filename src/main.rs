@@ -310,9 +310,11 @@ fn parse_opts_into_struct(
 
     let out_dir = if let Some(path) = matches.get_one::<PathBuf>("output_dir") {
         if !path.exists() {
-            match DirBuilder::new().recursive(true).create(path) {
-                Ok(()) => (),
-                Err(x) => return Err(format!("Could not create output directory {x}")),
+            // A dry run must not create anything
+            if !matches.get_flag("dry-run")
+                && let Err(x) = DirBuilder::new().recursive(true).create(path)
+            {
+                return Err(format!("Could not create output directory {x}"));
             }
         } else if !path.is_dir() {
             return Err(format!(
