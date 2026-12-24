@@ -64,9 +64,9 @@ jobs:
           - target: i686-pc-windows-msvc
             os: windows-2025
           - target: x86_64-apple-darwin
-            os: macos-26
+            os: macos-15
           - target: aarch64-apple-darwin
-            os: macos-26
+            os: macos-15
 
     env:
       CARGO_BUILD_TARGET: ${{ matrix.target }}
