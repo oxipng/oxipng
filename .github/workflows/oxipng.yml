@@ -126,7 +126,7 @@ jobs:
             exit # Skip manifest modification if nothing is to be modified
           fi
 
-          pipx run /dev/stdin <<SET_VERSION_SCRIPT
+          cat <<SET_VERSION_SCRIPT >/tmp/set_version_script.py; pipx run /tmp/set_version_script.py
           # /// script
           # dependencies = ["tomlkit==0.15.3"]
           # ///
@@ -235,7 +235,7 @@ jobs:
   zizmor:
     name: Workflow lint
 
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 10
 
     # In-repository PRs trigger both `push` and `pull_request` events, so only
