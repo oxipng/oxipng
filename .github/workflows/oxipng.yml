@@ -16,60 +16,18 @@ on:
       - opened
       - synchronize
 
-concurrency:
-  # If we ever end up with two concurrent CI jobs for the same commit and
-  # versioning context, the former should be cancelled
-  group: ci-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.ref_type }}
-  cancel-in-progress: true
-
 permissions: {}
 
 jobs:
-  # cancel-in-progress above leaves behind cancelled runs, which are considered
-  # errors for the purpose of status checks. Therefore, let's clean those up
-  # for correctness and tidiness. See:
-  # https://github.com/orgs/community/discussions/8336
-  delete-last-cancelled-run:
-    name: Delete last cancelled run
-
-    runs-on: ubuntu-slim
-
-    permissions:
-      actions: write # For cleaning up cancelled workflow runs
-
-    steps:
-      - name: Delete last cancelled workflow run
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const workflow_id = (await github.rest.actions.getWorkflowRun({
-              owner,
-              repo,
-              run_id: context.runId,
-            })).data.workflow_id;
-
-            const { data } = await github.rest.actions.listWorkflowRuns({
-              owner,
-              repo,
-              workflow_id,
-              status: 'cancelled',
-              per_page: 1,
-            });
-
-            for (const run of data.workflow_runs) {
-              await github.rest.actions.deleteWorkflowRun({
-                owner,
-                repo,
-                run_id: run.id,
-              });
-            }
-
   ci:
     name: CI
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+
+    # In-repository PRs trigger both `push` and `pull_request` events, so only
+    # trigger for `pull_request` events if they come from other repositories.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.id != github.repository_id
 
     permissions:
       contents: read
@@ -242,6 +200,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    # In-repository PRs trigger both `push` and `pull_request` events, so only
+    # trigger for `pull_request` events if they come from other repositories.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.id != github.repository_id
+
     permissions:
       contents: read
 
@@ -272,6 +234,10 @@ jobs:
 
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    # In-repository PRs trigger both `push` and `pull_request` events, so only
+    # trigger for `pull_request` events if they come from other repositories.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.id != github.repository_id
 
     permissions:
       contents: read
