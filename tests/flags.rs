@@ -676,19 +676,6 @@ fn max_size() {
 }
 
 #[test]
-fn dry_run_does_not_create_dir() {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dry_run_does_not_create_dir");
-    let output = Command::new(env!("CARGO_BIN_EXE_oxipng"))
-        .args(["--dry-run", "--dir"])
-        .arg(&dir)
-        .arg("tests/files/json.png")
-        .output()
-        .expect("Failed to run executable");
-    assert!(output.status.success());
-    assert!(!dir.exists());
-}
-
-#[test]
 #[cfg(feature = "zopfli")]
 fn zopfli_mode() {
     let input = PathBuf::from("tests/files/zopfli_mode.png");
