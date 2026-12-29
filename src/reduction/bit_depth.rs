@@ -63,6 +63,16 @@ pub fn scaled_bit_depth_16_to_8(png: &PngImage) -> Option<PngImage> {
         return None;
     }
 
+    // Scaling the tRNS value can make opaque pixels match it: distinct 16-bit
+    // values may scale to the same 8-bit value as the transparency value.
+    // If the image actually uses the transparency, that would turn opaque
+    // pixels transparent, so the reduction cannot be done safely. If the
+    // transparency is unused, it can simply be dropped instead.
+    let (has_transparent, has_collision) = trns_scaling_collision(png);
+    if has_transparent && has_collision {
+        return None;
+    }
+
     // Reduce from 16 to 8 bits per channel per pixel by scaling when necessary
     let data = png
         .data
@@ -72,10 +82,15 @@ pub fn scaled_bit_depth_16_to_8(png: &PngImage) -> Option<PngImage> {
         .map(|&pair| scaled_16_to_8(pair))
         .collect();
 
-    // Scale the transparency the same way so every pixel that matched it still does
-    let color_type = reduced_trns_16_to_8(&png.ihdr.color_type, |trns| {
-        Some(u16::from(scaled_16_to_8(trns.to_be_bytes())))
-    });
+    // Scale the transparency the same way so every pixel that matched it still does,
+    // unless it is unused and would collide with opaque pixels after scaling
+    let color_type = if has_collision {
+        reduced_trns_16_to_8(&png.ihdr.color_type, |_| None)
+    } else {
+        reduced_trns_16_to_8(&png.ihdr.color_type, |trns| {
+            Some(u16::from(scaled_16_to_8(trns.to_be_bytes())))
+        })
+    };
 
     Some(PngImage {
         data,
@@ -96,6 +111,55 @@ fn scaled_16_to_8([high, low]: [u8; 2]) -> u8 {
     // This allows values such as 0x00FF to be rounded to 0x01 rather than truncated to 0x00
     let val = f32::from(u16::from_be_bytes([high, low]));
     (val * (255.0 / 65535.0)).round() as u8
+}
+
+/// Check how scaling to 8-bit would affect the tRNS transparency of a 16-bit image,
+/// returning `(has_transparent, has_collision)`: whether any pixel matches the
+/// transparency value, and whether any opaque pixel would scale to the same
+/// 8-bit value as the scaled transparency value
+fn trns_scaling_collision(png: &PngImage) -> (bool, bool) {
+    match &png.ihdr.color_type {
+        ColorType::Grayscale {
+            transparent_shade: Some(trns),
+        } => {
+            let scaled_trns = scaled_16_to_8(trns.to_be_bytes());
+            let mut has_transparent = false;
+            let mut has_collision = false;
+            for &pair in png.data.as_chunks::<2>().0 {
+                if u16::from_be_bytes(pair) == *trns {
+                    has_transparent = true;
+                } else if scaled_16_to_8(pair) == scaled_trns {
+                    has_collision = true;
+                }
+            }
+            (has_transparent, has_collision)
+        }
+        ColorType::RGB {
+            transparent_color: Some(trns),
+        } => {
+            let scaled_trns = [
+                scaled_16_to_8(trns.r.to_be_bytes()),
+                scaled_16_to_8(trns.g.to_be_bytes()),
+                scaled_16_to_8(trns.b.to_be_bytes()),
+            ];
+            let mut has_transparent = false;
+            let mut has_collision = false;
+            for pixel in png.data.as_chunks::<6>().0 {
+                let channels = [
+                    [pixel[0], pixel[1]],
+                    [pixel[2], pixel[3]],
+                    [pixel[4], pixel[5]],
+                ];
+                if channels.map(u16::from_be_bytes) == [trns.r, trns.g, trns.b] {
+                    has_transparent = true;
+                } else if channels.map(scaled_16_to_8) == scaled_trns {
+                    has_collision = true;
+                }
+            }
+            (has_transparent, has_collision)
+        }
+        _ => (false, false),
+    }
 }
 
 /// Reduce the transparency of a 16-bit color type to 8-bit, removing it if any channel can't be reduced
@@ -284,4 +348,78 @@ pub fn expanded_bit_depth_to_8(png: &PngImage) -> Option<PngImage> {
             ..png.ihdr
         },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn grayscale_16(transparent_shade: Option<u16>, pixels: &[u16]) -> PngImage {
+        PngImage {
+            data: pixels.iter().flat_map(|p| p.to_be_bytes()).collect(),
+            ihdr: IhdrData {
+                width: pixels.len() as u32,
+                height: 1,
+                color_type: ColorType::Grayscale { transparent_shade },
+                bit_depth: BitDepth::Sixteen,
+                interlaced: false,
+            },
+        }
+    }
+
+    #[test]
+    fn scaled_16_to_8_rejects_trns_collision() {
+        // 0x1234 and 0x1200 both scale to 0x12, so scaling would make the
+        // opaque 0x1200 pixel transparent
+        let png = grayscale_16(Some(0x1234), &[0x1234, 0x1200]);
+        assert!(scaled_bit_depth_16_to_8(&png).is_none());
+    }
+
+    #[test]
+    fn scaled_16_to_8_drops_unused_trns_on_collision() {
+        // No pixel matches the transparency value, so it can be dropped
+        // instead of letting the opaque pixel become transparent
+        let png = grayscale_16(Some(0x1234), &[0x1200]);
+        let reduced = scaled_bit_depth_16_to_8(&png).unwrap();
+        assert_eq!(reduced.data, [0x12]);
+        assert_eq!(
+            reduced.ihdr.color_type,
+            ColorType::Grayscale {
+                transparent_shade: None
+            }
+        );
+    }
+
+    #[test]
+    fn scaled_16_to_8_keeps_trns_without_collision() {
+        let png = grayscale_16(Some(0x1234), &[0x1234, 0xFFFF]);
+        let reduced = scaled_bit_depth_16_to_8(&png).unwrap();
+        assert_eq!(reduced.data, [0x12, 0xFF]);
+        assert_eq!(
+            reduced.ihdr.color_type,
+            ColorType::Grayscale {
+                transparent_shade: Some(0x12)
+            }
+        );
+    }
+
+    #[test]
+    fn scaled_16_to_8_rejects_rgb_trns_collision() {
+        let png = PngImage {
+            data: [0x1234_u16, 0x5678, 0x9ABC, 0x1200, 0x5600, 0x9B00]
+                .iter()
+                .flat_map(|p| p.to_be_bytes())
+                .collect(),
+            ihdr: IhdrData {
+                width: 2,
+                height: 1,
+                color_type: ColorType::RGB {
+                    transparent_color: Some(RGB16::new(0x1234, 0x5678, 0x9ABC)),
+                },
+                bit_depth: BitDepth::Sixteen,
+                interlaced: false,
+            },
+        };
+        assert!(scaled_bit_depth_16_to_8(&png).is_none());
+    }
 }
