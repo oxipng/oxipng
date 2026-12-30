@@ -9,36 +9,31 @@ on:
     types:
       - opened
       - synchronize
-  workflow_dispatch:
-    inputs:
-      use_cache:
-        description: "Use build cache"
-        required: true
-        type: boolean
-        default: true
-
-concurrency:
-  # If we ever end up with two concurrent Docker build jobs for the same commit
-  # and same versioning context, the former should be cancelled
-  group: docker-${{ github.sha }}-${{ github.ref_type }}-${{ github.head_ref }}
-  cancel-in-progress: true
 
 permissions: {}
 
 jobs:
   build:
     uses: docker/github-builder/.github/workflows/build.yml@bb1eb9fb69408ac52395fb21f49c6b52d564529a # v1.20.0
+
     permissions:
       contents: read
       packages: write # Push the image to ghcr.io
       id-token: write # Create the OIDC token used for attestations
       attestations: write # Attach provenance and SBOM attestations to the image
+
+    # In-repository PRs trigger both `push` and `pull_request` events, so only
+    # trigger for `pull_request` events if they come from other repositories.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.id != github.repository_id
+
     with:
       output: image
       platforms: linux/amd64,linux/arm64
       push: ${{ github.event_name != 'pull_request' }}
-      cache: ${{ github.event_name != 'workflow_dispatch' || inputs.use_cache }}
-      # We don't sign the image because ghcr.io doesn't support OCI Referrers API yet, and the fallback relies on pushing new tags on each build
+      cache: true
+      # We don't sign the image because ghcr.io doesn't support OCI Referrers
+      # API yet, and the fallback relies on pushing new tags on each build.
+      # See:
       # https://github.com/docker/github-builder/issues/109#issuecomment-3885082486
       # https://github.com/opencontainers/distribution-spec/blob/v1.1.0/spec.md#backwards-compatibility
       sign: false

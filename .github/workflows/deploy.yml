@@ -3,11 +3,6 @@ name: deploy
 on:
   workflow_call:
 
-concurrency:
-  # If we ever end up with two concurrent jobs for releasing the same tag, the former should be cancelled
-  group: release-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   deploy:
     name: Deploy release

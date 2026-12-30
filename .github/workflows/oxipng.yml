@@ -2,20 +2,19 @@ name: oxipng
 
 on:
   push:
+    branches:
+      # A double star includes "namespaced" branches like `feat/branch` and
+      # those created by GitHub's merge queue feature (`gh-readonly-queue/<base
+      # branch>`). See:
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#filter-pattern-cheat-sheet
+      # https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue#triggering-merge-group-checks-with-third-party-ci-providers
+      - "**"
     tags:
       - v*.*.*
-    branches:
-      - "*"
   pull_request:
     types:
       - opened
       - synchronize
-  workflow_dispatch:
-
-concurrency:
-  # If we ever end up with two concurrent CI jobs for the same commit and trigger ref, the former should be cancelled
-  group: ci-${{ github.sha }}-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions: {}
 
@@ -25,6 +24,10 @@ jobs:
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+
+    # In-repository PRs trigger both `push` and `pull_request` events, so only
+    # trigger for `pull_request` events if they come from other repositories.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.id != github.repository_id
 
     permissions:
       contents: read
@@ -102,34 +105,37 @@ jobs:
         with:
           tool: cargo-hack,clippy-sarif,sarif-fmt
 
-      # taiki-e/install-action requires unzip on Windows to install
-      # mikefarah/yq, which is not always available, Debian/Ubuntu still do
-      # not ship yq-go in the distribution versions we use, and the
-      # official Docker image is not meant for in-place updates. So let's
-      # resort to OS-specific installation methods here
-      - name: Install yq-go
-        shell: bash
-        run: |
-          case "$OSTYPE" in
-            linux*) go install github.com/mikefarah/yq/v4@c445872bc57a912fb752f753abb620fd249f8f09;;
-            darwin*) brew install yq;;
-            *) choco install yq;; # Windows
-          esac
-
       - name: Check and set the Oxipng version
         shell: bash
         run: |
           GIT_COMMIT_NAME="$(git describe --tags --always --match 'v*')"
+          OXIPNG_VERSION="$(cargo metadata --format-version 1 --no-deps --frozen |
+            jq -r '.packages[] | select(.name == "oxipng").version')"
+          readonly OXIPNG_COMMIT_VERSION="${GIT_COMMIT_NAME#v}"
+
           if
             [ "$GITHUB_EVENT_NAME" = 'push' ] && [ "$GITHUB_REF_TYPE" = 'tag' ] &&
-            [ "$(yq '.package.version' Cargo.toml)" != "${GIT_COMMIT_NAME#v}" ]
+            [ "$OXIPNG_VERSION" != "$OXIPNG_COMMIT_VERSION" ]
           then
             echo '⚠️ The tag version does not match the Cargo manifest version.' \
               'Please commit an updated Cargo manifest, if appropriate, and push the tag again.'
             exit 1
           fi
 
-          yq ".package.version = \"${GIT_COMMIT_NAME#v}\"" -i Cargo.toml
+          if [ "$OXIPNG_VERSION" = "$OXIPNG_COMMIT_VERSION" ]; then
+            exit # Skip manifest modification if nothing is to be modified
+          fi
+
+          cat <<SET_VERSION_SCRIPT >/tmp/set_version_script.py; pipx run /tmp/set_version_script.py
+          # /// script
+          # dependencies = ["tomlkit==0.15.3"]
+          # ///
+          import pathlib, tomlkit
+          cargo_manifest_path = pathlib.Path("Cargo.toml")
+          cargo_manifest = tomlkit.parse(cargo_manifest_path.read_text(encoding="utf-8"))
+          cargo_manifest["package"]["version"] = "$OXIPNG_COMMIT_VERSION"
+          cargo_manifest_path.write_text(tomlkit.dumps(cargo_manifest), encoding="utf-8")
+          SET_VERSION_SCRIPT
           cargo update -p oxipng # Bump the lockfile to match
 
       - name: Run rustfmt
@@ -197,6 +203,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    # In-repository PRs trigger both `push` and `pull_request` events, so only
+    # trigger for `pull_request` events if they come from other repositories.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.id != github.repository_id
+
     permissions:
       contents: read
 
@@ -225,8 +235,12 @@ jobs:
   zizmor:
     name: Workflow lint
 
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 10
+
+    # In-repository PRs trigger both `push` and `pull_request` events, so only
+    # trigger for `pull_request` events if they come from other repositories.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.id != github.repository_id
 
     permissions:
       contents: read
