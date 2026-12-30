@@ -81,6 +81,14 @@ fn main() -> ExitCode {
         )
     };
 
+    if !matches.get_flag("dry-run")
+        && let Some(path) = &out_dir
+        && let Err(x) = DirBuilder::new().recursive(true).create(path)
+    {
+        error!("Could not create output directory: {x}");
+        return ExitCode::FAILURE;
+    }
+
     // Include version info in verbose output
     let is_verbose = matches.get_count("verbose") > 0;
     if let Some(app_version) = app_version
@@ -308,22 +316,7 @@ fn parse_opts_into_struct(
         opts.timeout = Some(Duration::from_secs(num));
     }
 
-    let out_dir = if let Some(path) = matches.get_one::<PathBuf>("output_dir") {
-        if !path.exists() {
-            match DirBuilder::new().recursive(true).create(path) {
-                Ok(()) => (),
-                Err(x) => return Err(format!("Could not create output directory {x}")),
-            }
-        } else if !path.is_dir() {
-            return Err(format!(
-                "{} is an existing file (not a directory), cannot create directory",
-                path.display()
-            ));
-        }
-        Some(path.to_owned())
-    } else {
-        None
-    };
+    let out_dir = matches.get_one::<PathBuf>("output_dir").cloned();
 
     let out_file = if matches.get_flag("dry-run") {
         OutFile::None
