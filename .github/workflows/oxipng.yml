@@ -169,7 +169,7 @@ jobs:
       - name: Build CLI binaries
         env:
           RUSTFLAGS: -Zlocation-detail=none -Zunstable-options -Cpanic=immediate-abort
-        run: cargo build --release --locked $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS -Zbuild-std
+        run: cargo build --release --locked $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS -Zbuild-std=core,std,alloc,panic_abort
 
       # Uploading artifacts through a non-JS or non-Docker action step requires this boilerplate. See:
       # https://github.com/actions/toolkit/issues/2009
