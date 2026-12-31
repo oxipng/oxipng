@@ -51,7 +51,7 @@ jobs:
             rust-targets: '["aarch64-unknown-linux-gnu", "aarch64-unknown-linux-musl"]'
           - target: Windows x64 and x86
             os: windows-2025
-            rust-targets: '["x86_64-pc-windows-msvc", "x86_64-pc-windows-msvc"]'
+            rust-targets: '["x86_64-pc-windows-msvc", "i686-pc-windows-msvc"]'
           - target: macOS Universal 2
             os: macos-26
             rust-targets: '["aarch64-apple-darwin", "x86_64-apple-darwin"]'
