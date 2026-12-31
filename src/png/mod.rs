@@ -97,7 +97,8 @@ impl PngData {
                     }
                     if chunk.name == *b"fcTL" || chunk.name == *b"fdAT" {
                         // Validate the sequence number
-                        if read_be_u32(&chunk.data[0..4]) != sequence_number {
+                        let sequence = chunk.data.get(0..4).ok_or(PngError::TruncatedData)?;
+                        if read_be_u32(sequence) != sequence_number {
                             return Err(PngError::APNGOutOfOrder);
                         }
                         sequence_number += 1;

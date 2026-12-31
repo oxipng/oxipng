@@ -23,6 +23,19 @@ fn optimize_from_memory_corrupted() {
 }
 
 #[test]
+fn optimize_from_memory_truncated_apng_chunks() {
+    // fcTL and fdAT chunks too short to hold a sequence number
+    for path in [
+        "tests/files/truncated_fctl.png",
+        "tests/files/truncated_fdat.png",
+    ] {
+        let in_file_buf = fs::read(path).unwrap();
+        let result = oxipng::optimize_from_memory(&in_file_buf, &Options::default());
+        assert!(matches!(result, Err(PngError::TruncatedData)), "{path}");
+    }
+}
+
+#[test]
 fn optimize_from_memory_apng() {
     let mut in_file = File::open("tests/files/apng_file.png").unwrap();
     let mut in_file_buf: Vec<u8> = Vec::new();
