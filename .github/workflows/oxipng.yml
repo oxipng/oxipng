@@ -37,22 +37,22 @@ jobs:
       fail-fast: false
       matrix:
         target:
-          - x86_64-unknown-linux-gnu-and-musl
-          - aarch64-unknown-linux-gnu-and-musl
-          - x86-pc-windows-msvc
-          - universal2-apple-darwin
+          - Linux x64
+          - Linux AArch64
+          - Windows x64 and x86
+          - macOS Universal 2
 
         include:
-          - target: x86_64-unknown-linux-gnu-and-musl
+          - target: Linux x64
             os: ubuntu-26.04
             rust-targets: '["x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl"]'
-          - target: aarch64-unknown-linux-gnu-and-musl
+          - target: Linux AArch64
             os: ubuntu-26.04-arm
             rust-targets: '["aarch64-unknown-linux-gnu", "aarch64-unknown-linux-musl"]'
-          - target: x86-pc-windows-msvc
+          - target: Windows x64 and x86
             os: windows-2025
             rust-targets: '["x86_64-pc-windows-msvc", "x86_64-pc-windows-msvc"]'
-          - target: universal2-apple-darwin
+          - target: macOS Universal 2
             os: macos-26
             rust-targets: '["aarch64-apple-darwin", "x86_64-apple-darwin"]'
 
@@ -67,7 +67,7 @@ jobs:
           persist-credentials: false
 
       - name: Install musl development files
-        if: contains(matrix.target, '-unknown-linux-')
+        if: startsWith(matrix.target, 'Linux ')
         run: |
           sudo apt-get -yq update
           sudo apt-get -yq install musl-tools musl-dev
@@ -157,7 +157,7 @@ jobs:
         run: cargo doc --locked --no-deps $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
 
       - name: Check MANUAL.txt freshness
-        if: matrix.target == 'x86_64-unknown-linux-gnu-and-musl' && github.event_name == 'push' && github.ref_type == 'tag'
+        if: matrix.target == 'Linux x64' && github.event_name == 'push' && github.ref_type == 'tag'
         run: |
           scripts/manual.sh
           if ! git diff -s --exit-code -- MANUAL.txt; then
