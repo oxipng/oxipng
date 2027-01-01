@@ -14,7 +14,7 @@ permissions: {}
 
 jobs:
   build:
-    uses: docker/github-builder/.github/workflows/build.yml@bb1eb9fb69408ac52395fb21f49c6b52d564529a # v1.20.0
+    uses: docker/github-builder/.github/workflows/build.yml@d05aa2abdc70e01efba93e917b2f135d31e5151e # v1.22.0
 
     permissions:
       contents: read
