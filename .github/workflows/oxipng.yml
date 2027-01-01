@@ -37,39 +37,27 @@ jobs:
       fail-fast: false
       matrix:
         target:
-          - x86_64-unknown-linux-gnu
-          - x86_64-unknown-linux-musl
-          - aarch64-unknown-linux-gnu
-          - aarch64-unknown-linux-musl
-          - x86_64-pc-windows-msvc
-          - i686-pc-windows-msvc
-          - x86_64-apple-darwin
-          - aarch64-apple-darwin
+          - Linux x64
+          - Linux AArch64
+          - Windows x64 and x86
+          - macOS Universal 2
 
         include:
-          - target: x86_64-unknown-linux-gnu
+          - target: Linux x64
             os: ubuntu-26.04
-            target-apt-arch: amd64
-          - target: x86_64-unknown-linux-musl
-            os: ubuntu-26.04
-            target-apt-arch: amd64
-          - target: aarch64-unknown-linux-gnu
+            rust-targets: '["x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl"]'
+          - target: Linux AArch64
             os: ubuntu-26.04-arm
-            target-apt-arch: arm64
-          - target: aarch64-unknown-linux-musl
-            os: ubuntu-26.04-arm
-            target-apt-arch: arm64
-          - target: x86_64-pc-windows-msvc
+            rust-targets: '["aarch64-unknown-linux-gnu", "aarch64-unknown-linux-musl"]'
+          - target: Windows x64 and x86
             os: windows-2025
-          - target: i686-pc-windows-msvc
-            os: windows-2025
-          - target: x86_64-apple-darwin
+            rust-targets: '["x86_64-pc-windows-msvc", "i686-pc-windows-msvc"]'
+          - target: macOS Universal 2
             os: macos-26
-          - target: aarch64-apple-darwin
-            os: macos-26
+            rust-targets: '["aarch64-apple-darwin", "x86_64-apple-darwin"]'
 
     env:
-      CARGO_BUILD_TARGET: ${{ matrix.target }}
+      ACTUAL_CARGO_BUILD_TARGET_PARAMETERS: --target ${{ join(fromJSON(matrix.rust-targets), ' --target ') }}
 
     steps:
       - name: Checkout source
@@ -79,31 +67,31 @@ jobs:
           persist-credentials: false
 
       - name: Install musl development files
-        if: endsWith(matrix.target, '-musl')
-        env:
-          APT_ARCH: ${{ matrix.target-apt-arch }}
+        if: startsWith(matrix.target, 'Linux ')
         run: |
           sudo apt-get -yq update
-          sudo apt-get -yq install musl-tools "musl-dev:$APT_ARCH"
+          sudo apt-get -yq install musl-tools musl-dev
 
       - name: Install Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           toolchain: nightly
-          target: ${{ env.CARGO_BUILD_TARGET }}
+          target: ${{ join(fromJSON(matrix.rust-targets), ',') }}
           components: clippy, rustfmt, rust-src
           cache: false
 
       - name: Install nextest
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: nextest
 
       - name: Install lint tools
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: cargo-hack,clippy-sarif,sarif-fmt
+
+      - name: Install deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
 
       - name: Check and set the Oxipng version
         shell: bash
@@ -139,34 +127,37 @@ jobs:
           cargo update -p oxipng # Bump the lockfile to match
 
       - name: Run rustfmt
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: cargo fmt --check
 
       - name: Run Clippy for all feature combinations
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        shell: bash
         run: >
           set -o pipefail;
-          cargo hack clippy --no-deps --all-targets --feature-powerset \
-            --exclude-features sanity-checks,system-libdeflate \
+          cargo hack clippy --no-deps --all-targets $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS  \
+            --feature-powerset --exclude-features sanity-checks,system-libdeflate \
             --message-format=json -- -D warnings \
           | clippy-sarif
           | tee clippy-results.sarif
           | sarif-fmt
 
       - name: Run tests
+        shell: bash
         run: |
-          cargo nextest run --locked --features sanity-checks
-          cargo test --doc --locked --features sanity-checks
+          for target in ${{ join(fromJSON(matrix.rust-targets), ' ') }}; do
+            # Nextest does not support passing several targets at once, so we
+            # run it separately for each target.
+            cargo nextest run --locked --target "$target" --features sanity-checks
+          done
+          cargo test --doc --locked $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS --features sanity-checks
 
       - name: Check benchmarks build
-        run: cargo check --locked --benches
+        run: cargo check --locked --benches $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
 
       - name: Build docs
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        run: cargo doc --locked --no-deps
+        run: cargo doc --locked --no-deps $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
 
       - name: Check MANUAL.txt freshness
-        if: matrix.target == 'x86_64-unknown-linux-gnu' && github.event_name == 'push' && github.ref_type == 'tag'
+        if: matrix.target == 'Linux x64' && github.event_name == 'push' && github.ref_type == 'tag'
         run: |
           scripts/manual.sh
           if ! git diff -s --exit-code -- MANUAL.txt; then
@@ -175,23 +166,62 @@ jobs:
             exit 1
           fi
 
-      - name: Build CLI binary
-        run: cargo build --release --locked -Zbuild-std
+      - name: Build CLI binaries
+        shell: bash
         env:
-          RUSTFLAGS: "-Zlocation-detail=none -Zunstable-options -Cpanic=immediate-abort"
+          RUSTFLAGS: -Zlocation-detail=none
+        run:
+          cargo build --release --locked $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
+          -Zpanic-immediate-abort -Zbuild-std=core,std,alloc,panic_abort
 
-      - name: Upload CLI binary as artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # Uploading artifacts through a non-JS or non-Docker action step requires this boilerplate. See:
+      # https://github.com/actions/toolkit/issues/2009
+      # https://nektosact.com/usage/#action-artifacts
+      - name: Retrieve action artifacts configuration variables
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        id: artifactsVars
         with:
-          name: Oxipng binary (${{ matrix.target }})
-          path: |
-            target/${{ env.CARGO_BUILD_TARGET }}/release/oxipng
-            target/${{ env.CARGO_BUILD_TARGET }}/release/oxipng.exe
-          compression-level: 9
+          script: |
+            core.setOutput("ACTIONS_RUNTIME_URL", process.env.ACTIONS_RUNTIME_URL)
+            core.setOutput("ACTIONS_RUNTIME_TOKEN", process.env.ACTIONS_RUNTIME_TOKEN)
+            core.setOutput("ACTIONS_RESULTS_URL", process.env.ACTIONS_RESULTS_URL)
+
+      - name: Upload CLI binary artifacts
+        shell: bash
+        env:
+          ACTIONS_RUNTIME_URL: ${{ steps.artifactsVars.outputs.ACTIONS_RUNTIME_URL }}
+          ACTIONS_RUNTIME_TOKEN: ${{ steps.artifactsVars.outputs.ACTIONS_RUNTIME_TOKEN }}
+          ACTIONS_RESULTS_URL: ${{ steps.artifactsVars.outputs.ACTIONS_RESULTS_URL }}
+          RUST_TARGETS: ${{ matrix.rust-targets }}
+        run: |
+          cat <<'UPLOAD_ARTIFACTS_SCRIPT' >/tmp/upload_artifacts_script.ts; deno run -A /tmp/upload_artifacts_script.ts
+          import { DefaultArtifactClient } from "npm:@actions/artifact@6.3.1";
+          import { existsSync as exists } from "node:fs";
+          import { resolve, join } from "node:path";
+
+          const targetDir = process.env.CARGO_TARGET_DIR || resolve("target");
+          const artifactClient = new DefaultArtifactClient();
+
+          for (const target of JSON.parse(process.env.RUST_TARGETS)) {
+            const targetBinaryDir = join(targetDir, target, "release");
+            const [binary] = ["oxipng", "oxipng.exe"]
+              .map((name) => join(targetBinaryDir, name))
+              .filter(exists);
+
+            console.log(`> Uploading Oxipng binary arifact at ${binary}`);
+
+            await artifactClient.uploadArtifact(
+              `Oxipng binary (${target})`,
+              [binary],
+              targetBinaryDir,
+              { compressionLevel: 9 },
+            );
+          }
+          UPLOAD_ARTIFACTS_SCRIPT
 
       - name: Upload analysis results to GitHub
         uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
-        if: always() && matrix.target == 'x86_64-unknown-linux-gnu'
+        if: always()
         continue-on-error: true
         with:
           sarif_file: clippy-results.sarif
@@ -223,7 +253,7 @@ jobs:
           cache: false
 
       - name: Install nextest
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
         with:
           tool: nextest
 

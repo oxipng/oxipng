@@ -1,11 +1,12 @@
+use std::{
+    fs::remove_file,
+    path::{MAIN_SEPARATOR_STR, Path, PathBuf},
+    process::Command,
+};
+
 use indexmap::indexset;
 use oxipng::{internal_tests::*, *};
 use serde_json::Value;
-use std::{
-    fs::remove_file,
-    path::{Path, PathBuf},
-    process::Command,
-};
 
 const GRAY: u8 = 0;
 const RGB: u8 = 2;
@@ -95,9 +96,12 @@ fn test_it_converts(
 
 #[test]
 fn verbose_mode() {
+    use std::{
+        cell::RefCell,
+        sync::mpsc::{Sender, channel},
+    };
+
     use log::{Level, LevelFilter, Log, Metadata, Record, set_logger, set_max_level};
-    use std::cell::RefCell;
-    use std::sync::mpsc::{Sender, channel};
 
     // Rust runs tests in parallel by default.
     // We want to make sure that we verify only logs from our test.
@@ -694,9 +698,9 @@ fn zopfli_mode() {
 }
 #[test]
 fn json_success() {
-    let path = "tests/files/json.png";
+    let path = "tests/files/json.png".replace('/', MAIN_SEPARATOR_STR);
     let output = Command::new(env!("CARGO_BIN_EXE_oxipng"))
-        .args(["--json", "--nx", "--nz", path])
+        .args(["--json", "--nx", "--nz", &path])
         .output()
         .expect("Failed to run executable");
     assert!(output.status.success());
@@ -711,10 +715,11 @@ fn json_success() {
 
 #[test]
 fn json_dry_run() {
-    let path = "tests/files/json.png";
-    let path2 = "tests/files/escape chars \\ \" \n \t \r \x08 \x0c.png";
+    let path = "tests/files/json.png".replace('/', MAIN_SEPARATOR_STR);
+    let path2 =
+        "tests/files/escape chars \\ \" \n \t \r \x08 \x0c.png".replace('/', MAIN_SEPARATOR_STR);
     let output = Command::new(env!("CARGO_BIN_EXE_oxipng"))
-        .args(["--json", "--dry-run", path, path2])
+        .args(["--json", "--dry-run", &path, &path2])
         .output()
         .expect("Failed to run executable");
     assert!(!output.status.success());
