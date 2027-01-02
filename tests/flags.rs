@@ -716,8 +716,8 @@ fn json_success() {
 #[test]
 fn json_dry_run() {
     let path = "tests/files/json.png".replace('/', MAIN_SEPARATOR_STR);
-    let path2 =
-        "tests/files/escape chars \\ \" \n \t \r \x08 \x0c.png".replace('/', MAIN_SEPARATOR_STR);
+    let path2 = "tests/files/escape chars \\ \" \n \t \r \x08 \x0c \x01 \x1b.png"
+        .replace('/', MAIN_SEPARATOR_STR);
     let output = Command::new(env!("CARGO_BIN_EXE_oxipng"))
         .args(["--json", "--dry-run", &path, &path2])
         .output()
