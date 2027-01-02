@@ -240,10 +240,11 @@ impl RowFilter {
 }
 
 fn paeth_predictor(a: u8, b: u8, c: u8) -> u8 {
-    let p = i32::from(a) + i32::from(b) - i32::from(c);
-    let pa = (p - i32::from(a)).abs();
-    let pb = (p - i32::from(b)).abs();
-    let pc = (p - i32::from(c)).abs();
+    let ac = i16::from(a) - i16::from(c);
+    let bc = i16::from(b) - i16::from(c);
+    let pa = bc.abs();
+    let pb = ac.abs();
+    let pc = (ac + bc).abs();
     if pa <= pb && pa <= pc {
         a
     } else if pb <= pc {
