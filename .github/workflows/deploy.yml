@@ -164,4 +164,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false
+        run: |
+          # If the tag is gone, publishing would recreate it from the default
+          # branch. --verify-tag only works together with --tag
+          gh release edit "$GITHUB_REF_NAME" --draft=false \
+            --tag "$GITHUB_REF_NAME" --verify-tag
