@@ -63,14 +63,14 @@ jobs:
           cache: false
 
       - name: Run benchmarks
-        run: cargo bench --locked --bench filters --bench reductions --bench strategies $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
+        run: cargo bench --locked --bench filters --bench reductions --bench strategies --bench deflate $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
 
       - name: Run benchmarks (v2)
         env:
           RUSTFLAGS: "-Ctarget-cpu=x86-64-v2"
-        run: cargo bench --locked --bench filters --bench reductions --bench strategies $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
+        run: cargo bench --locked --bench filters --bench reductions --bench strategies --bench deflate $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
 
       - name: Run benchmarks (v3)
         env:
           RUSTFLAGS: "-Ctarget-cpu=x86-64-v3"
-        run: cargo bench --locked --bench filters --bench reductions --bench strategies $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
+        run: cargo bench --locked --bench filters --bench reductions --bench strategies --bench deflate $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
