@@ -5,7 +5,7 @@ FROM --platform=$BUILDPLATFORM rust:1.100.1-alpine@sha256:1906bb6dd3d6de828a5b07
 
 COPY --from=tonistiigi/xx:1.10.0@sha256:40fe21f44bb8cddf1eb1226db190d0a984118f62ee02a91b77d99448d28264a6 /usr/bin /usr/bin/
 
-RUN apk add --no-cache clang~=22 lld~=22
+RUN apk add --no-cache clang~=23 lld~=23
 
 ARG TARGETPLATFORM
 
