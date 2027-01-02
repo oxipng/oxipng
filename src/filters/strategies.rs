@@ -150,15 +150,15 @@ impl StrategyEvaluator for EntropyEvaluator {
 // Count distinct bigrams, from pngwolf
 // https://bjoern.hoehrmann.de/pngwolf/
 struct BigramsEvaluator {
-    seen: [bool; 0x10000],
-    touched: Vec<u16>,
+    seen: [u8; 0x10000],
+    run: u8,
     best_size: usize,
 }
 impl BigramsEvaluator {
     const fn new() -> Self {
         Self {
-            seen: [false; 0x10000],
-            touched: Vec::new(),
+            seen: [0; 0x10000],
+            run: 0,
             best_size: usize::MAX,
         }
     }
@@ -168,22 +168,23 @@ impl StrategyEvaluator for BigramsEvaluator {
         self.best_size = usize::MAX;
     }
     fn evaluate(&mut self, output: &[u8], offset: usize) -> bool {
-        // Clear only the entries that were touched
-        for &idx in &self.touched {
-            self.seen[idx as usize] = false;
+        // To improve performance, track bigrams using a run counter rather than booleans
+        // This means we only have to reset the array every 255 runs
+        if self.run == 255 {
+            self.seen.fill(0);
+            self.run = 0;
         }
-        self.touched.clear();
+        self.run += 1;
         let mut count = 0;
         for pair in output[offset..].windows(2) {
             let bigram = ((pair[0] as usize) << 8) | pair[1] as usize;
-            if !self.seen[bigram] {
+            if self.seen[bigram] != self.run {
                 count += 1;
-                if count >= self.best_size {
-                    return false;
-                }
-                self.seen[bigram] = true;
-                self.touched.push(bigram as u16);
             }
+            if count >= self.best_size {
+                return false;
+            }
+            self.seen[bigram] = self.run;
         }
         self.best_size = count;
         true
