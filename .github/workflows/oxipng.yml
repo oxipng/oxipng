@@ -134,7 +134,8 @@ jobs:
         run: >
           set -o pipefail;
           cargo hack clippy --no-deps --all-targets $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS  \
-            --feature-powerset --exclude-features sanity-checks,system-libdeflate \
+            --feature-powerset \
+            --exclude-features sanity-checks,system-libdeflate,__private_mimalloc_global_allocator \
             --message-format=json -- -D warnings \
           | clippy-sarif
           | tee clippy-results.sarif
@@ -170,9 +171,16 @@ jobs:
         shell: bash
         env:
           RUSTFLAGS: -Zlocation-detail=none
-        run:
-          cargo build --release --locked $ACTUAL_CARGO_BUILD_TARGET_PARAMETERS
-          -Zpanic-immediate-abort -Zbuild-std=core,std,alloc,panic_abort
+        run: |
+          for target in ${{ join(fromJSON(matrix.rust-targets), ' ') }}; do
+            case "$target" in
+              *-musl) features_arg=--features=__private_mimalloc_global_allocator;;
+            esac
+
+            RUSTFLAGS=-Zlocation-detail=none cargo build --release --locked \
+              --target "$target" $features_arg \
+              -Zpanic-immediate-abort -Zbuild-std=core,std,alloc,panic_abort
+          done
 
       # Uploading artifacts through a non-JS or non-Docker action step requires this boilerplate. See:
       # https://github.com/actions/toolkit/issues/2009
@@ -249,7 +257,7 @@ jobs:
       - name: Install MSRV Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
-          toolchain: 1.88.0
+          toolchain: 1.101.0
           cache: false
 
       - name: Install nextest

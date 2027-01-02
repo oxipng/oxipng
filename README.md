@@ -40,7 +40,7 @@ cargo build --release
 cp target/release/oxipng /usr/local/bin
 ```
 
-The current minimum supported Rust version is **1.88.0**.
+The current minimum supported Rust version is **1.101.0**.
 
 Oxipng follows Semantic Versioning.
 
@@ -98,6 +98,7 @@ repos:
       - id: oxipng
         args: ["-o", "4", "--strip", "safe", "--alpha"]
 ```
+
 [pre-commit]: https://pre-commit.com/
 
 ## Docker
