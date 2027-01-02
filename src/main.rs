@@ -35,13 +35,7 @@ use crate::cli::DISPLAY_CHUNKS;
 /// see: <https://github.com/oxipng/oxipng/issues/905>. But we keep the policy (when to replace the
 /// the global allocator) separate of the mechanism (actually replacing it) through an internal
 /// Cargo feature for better portability than hardcoding an allocator swap for a target.
-#[cfg(any(
-    feature = "__private_mimalloc_global_allocator",
-    all(
-        target_env = "musl",
-        feature = "__private_mimalloc_global_allocator_only_for_musl_target"
-    )
-))]
+#[cfg(feature = "__private_mimalloc_global_allocator")]
 #[global_allocator]
 static GLOBAL_ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 

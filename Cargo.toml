@@ -70,7 +70,6 @@ default = ["binary", "parallel", "zopfli"]
 # working around musl's slow memory allocator for upstream Oxipng builds, and
 # may change without notice at any time.
 __private_mimalloc_global_allocator = ["dep:mimalloc"]
-__private_mimalloc_global_allocator_only_for_musl_target = ["dep:mimalloc"]
 binary = ["dep:clap", "dep:env_logger", "dep:glob", "dep:parse-size"]
 freestanding = ["libdeflater/freestanding"]
 parallel = ["dep:rayon", "indexmap/rayon"]
