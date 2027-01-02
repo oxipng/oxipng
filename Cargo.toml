@@ -118,3 +118,4 @@ opt-level = 2
 strip = "symbols"
 lto = "fat"
 panic = "abort"
+trim-paths = "all"
