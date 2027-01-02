@@ -20,7 +20,7 @@ license = "MIT"
 name = "oxipng"
 repository = "https://github.com/oxipng/oxipng"
 version = "10.2.1"
-rust-version = "1.88.0"
+rust-version = "1.101.0"
 
 [package.metadata.deb]
 assets = [
