@@ -249,6 +249,7 @@ jobs:
       # Read the MSRV from Cargo.toml so it only has to be bumped in one place
       - name: Resolve MSRV
         id: msrv
+        shell: bash
         run: |
           MSRV="$(cargo metadata --format-version 1 --no-deps --frozen |
             jq -er '.packages[] | select(.name == "oxipng").rust_version')"
