@@ -273,7 +273,9 @@ jobs:
   release:
     name: Create release
 
-    needs: ci
+    needs:
+      - ci
+      - msrv-check
     if: github.event_name == 'push' && github.ref_type == 'tag'
 
     permissions:
