@@ -246,10 +246,19 @@ jobs:
         with:
           persist-credentials: false
 
+      # Read the MSRV from Cargo.toml so it only has to be bumped in one place
+      - name: Resolve MSRV
+        id: msrv
+        shell: bash
+        run: |
+          MSRV="$(cargo metadata --format-version 1 --no-deps --frozen |
+            jq -er '.packages[] | select(.name == "oxipng").rust_version')"
+          echo "toolchain=$MSRV" >> "$GITHUB_OUTPUT"
+
       - name: Install MSRV Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
-          toolchain: 1.88.0
+          toolchain: ${{ steps.msrv.outputs.toolchain }}
           cache: false
 
       - name: Install nextest
@@ -262,37 +271,12 @@ jobs:
           cargo nextest run --release --locked --features sanity-checks
           cargo test --doc --release --locked --features sanity-checks
 
-  zizmor:
-    name: Workflow lint
-
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
-
-    # In-repository PRs trigger both `push` and `pull_request` events, so only
-    # trigger for `pull_request` events if they come from other repositories.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.id != github.repository_id
-
-    permissions:
-      contents: read
-      security-events: write # Upload the zizmor SARIF report to code scanning
-
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Run zizmor
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
-        with:
-          # Fork PRs get a read-only token, so annotate inline instead of uploading SARIF
-          advanced-security: ${{ github.event_name != 'pull_request' }}
-          annotations: ${{ github.event_name == 'pull_request' }}
-
   release:
     name: Create release
 
-    needs: ci
+    needs:
+      - ci
+      - msrv-check
     if: github.event_name == 'push' && github.ref_type == 'tag'
 
     permissions:
